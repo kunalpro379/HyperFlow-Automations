@@ -1,0 +1,50 @@
+{
+  "nodes": [
+    {
+      "id": "node_1791227934580",
+      "type": "customNode",
+      "position": {
+        "x": 533.5390625,
+        "y": 103.5
+      },
+      "data": {
+        "type": "browser_wait_for_url",
+        "label": "Wait For URL",
+        "icon": "Globe",
+        "color": "var(--text-main)",
+        "desc": "Configure this action in the properties panel."
+      },
+      "measured": {
+        "width": 160,
+        "height": 41
+      }
+    },
+    {
+      "id": "node_1791227936783",
+      "type": "customNode",
+      "position": {
+        "x": 534.5390625,
+        "y": 231.5
+      },
+      "data": {
+        "type": "browser_submit_form",
+        "label": "Submit Form",
+        "icon": "Send",
+        "color": "var(--text-main)",
+        "desc": "Configure this action in the properties panel."
+      },
+      "measured": {
+        "width": 160,
+        "height": 41
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "node_1791227934580",
+      "target": "node_1791227936783",
+      "animated": true,
+      "id": "xy-edge__node_1791227934580-node_1791227936783"
+    }
+  ]
+}
