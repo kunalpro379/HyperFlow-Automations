@@ -1,0 +1,45 @@
+{
+  "nodes": [
+    {
+      "id": "node_trigger",
+      "type": "customNode",
+      "data": {
+        "type": "trigger",
+        "label": "On Webhook Received",
+        "icon": "Webhook",
+        "color": "#10b981"
+      },
+      "position": {
+        "x": 100,
+        "y": 100
+      }
+    },
+    {
+      "id": "node_open_this_pc",
+      "type": "customNode",
+      "data": {
+        "type": "win_run_cmd",
+        "label": "Open This PC",
+        "icon": "Terminal",
+        "color": "#111827",
+        "command": "explorer.exe shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        "wait": false,
+        "timeout": 5
+      },
+      "position": {
+        "x": 100,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_trigger_thispc",
+      "source": "node_trigger",
+      "target": "node_open_this_pc",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    }
+  ]
+}

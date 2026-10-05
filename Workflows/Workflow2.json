@@ -1,0 +1,182 @@
+{
+  "nodes": [
+    {
+      "id": "1",
+      "type": "customNode",
+      "position": {
+        "x": -242,
+        "y": 274
+      },
+      "data": {
+        "label": "On Webhook Received",
+        "type": "trigger",
+        "icon": "Webhook",
+        "color": "#10b981",
+        "desc": "Triggers when a webhook is received"
+      },
+      "measured": {
+        "width": 209,
+        "height": 40
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node_1791030502200",
+      "type": "customNode",
+      "position": {
+        "x": 81.5,
+        "y": 135.5
+      },
+      "data": {
+        "type": "browser_navigate",
+        "label": "Navigate to URL",
+        "icon": "Globe",
+        "color": "#111827",
+        "desc": "Configure this action in the properties panel.",
+        "url": "https://devin.ai/",
+        "sessionId": "flow",
+        "outputVar": "url"
+      },
+      "measured": {
+        "width": 170,
+        "height": 40
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node_1791030526127",
+      "type": "customNode",
+      "position": {
+        "x": 284.5,
+        "y": 217.5
+      },
+      "data": {
+        "type": "browser_click",
+        "label": "Click Element",
+        "icon": "MousePointer",
+        "color": "#111827",
+        "desc": "Configure this action in the properties panel.",
+        "selector": "a:has-text(\"Login\")",
+        "sessionId": "flow"
+      },
+      "measured": {
+        "width": 156,
+        "height": 40
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node_1791030559126",
+      "type": "customNode",
+      "position": {
+        "x": 76.5,
+        "y": 405.5
+      },
+      "data": {
+        "type": "browser_navigate",
+        "label": "Navigate to URL",
+        "icon": "Globe",
+        "color": "#111827",
+        "desc": "Configure this action in the properties panel.",
+        "url": "https://temp-mail.io/en",
+        "sessionId": "mail",
+        "outputVar": "page"
+      },
+      "measured": {
+        "width": 170,
+        "height": 40
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node_1791030615642",
+      "type": "customNode",
+      "position": {
+        "x": 292.5,
+        "y": 329.5
+      },
+      "data": {
+        "type": "browser_click",
+        "label": "Click Element",
+        "icon": "MousePointer",
+        "color": "#111827",
+        "desc": "Configure this action in the properties panel.",
+        "sessionId": "mail",
+        "selector": "div:nth-of-type(1) > main > div:nth-of-type(2) > div > div > div > div > svg",
+        "outputVar": "emailid"
+      },
+      "measured": {
+        "width": 150,
+        "height": 40
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node_1791030648963",
+      "type": "customNode",
+      "position": {
+        "x": 552.5,
+        "y": 219.5
+      },
+      "data": {
+        "type": "browser_fill",
+        "label": "Fill Input",
+        "icon": "Type",
+        "color": "#111827",
+        "desc": "Configure this action in the properties panel.",
+        "selector": "input[placeholder*=\"Email address\"]",
+        "sessionId": "flow",
+        "value": "emailid"
+      },
+      "measured": {
+        "width": 150,
+        "height": 40
+      },
+      "selected": true,
+      "dragging": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "1",
+      "target": "node_1791030502200",
+      "animated": true,
+      "id": "xy-edge__1-node_1791030502200"
+    },
+    {
+      "source": "node_1791030502200",
+      "target": "node_1791030526127",
+      "animated": true,
+      "id": "xy-edge__node_1791030502200-node_1791030526127"
+    },
+    {
+      "source": "1",
+      "target": "node_1791030559126",
+      "animated": true,
+      "id": "xy-edge__1-node_1791030559126"
+    },
+    {
+      "source": "node_1791030559126",
+      "target": "node_1791030615642",
+      "animated": true,
+      "id": "xy-edge__node_1791030559126-node_1791030615642"
+    },
+    {
+      "source": "node_1791030526127",
+      "target": "node_1791030648963",
+      "animated": true,
+      "id": "xy-edge__node_1791030526127-node_1791030648963"
+    },
+    {
+      "source": "node_1791030615642",
+      "target": "node_1791030648963",
+      "animated": true,
+      "id": "xy-edge__node_1791030615642-node_1791030648963"
+    }
+  ]
+}

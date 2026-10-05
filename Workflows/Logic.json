@@ -1,0 +1,168 @@
+{
+  "nodes": [
+    {
+      "id": "node_trigger",
+      "type": "customNode",
+      "position": { "x": 100, "y": 100 },
+      "data": {
+        "label": "Start Execution",
+        "type": "trigger",
+        "icon": "Webhook",
+        "color": "#10b981",
+        "desc": "Trigger the Two Sum solver"
+      }
+    },
+    {
+      "id": "node_init_list",
+      "type": "customNode",
+      "position": { "x": 100, "y": 250 },
+      "data": {
+        "label": "Initialize Array & Target",
+        "type": "ds_list",
+        "icon": "List",
+        "color": "#8b5cf6",
+        "desc": "nums = [2, 7, 11, 15], target = 9",
+        "operation": "create",
+        "listData": "[2, 7, 11, 15]",
+        "outputVar": "nums"
+      }
+    },
+    {
+      "id": "node_init_dict",
+      "type": "customNode",
+      "position": { "x": 100, "y": 400 },
+      "data": {
+        "label": "Initialize Hash Map",
+        "type": "ds_dict",
+        "icon": "Hash",
+        "color": "#8b5cf6",
+        "desc": "seen = {}",
+        "operation": "create",
+        "outputVar": "seen_map"
+      }
+    },
+    {
+      "id": "node_loop",
+      "type": "customNode",
+      "position": { "x": 100, "y": 550 },
+      "data": {
+        "label": "For Each Num in Array",
+        "type": "logic_for_loop",
+        "icon": "Repeat",
+        "color": "#f59e0b",
+        "desc": "Iterate over nums",
+        "targetList": "[nums]",
+        "outputItemVar": "current_num",
+        "outputIndexVar": "current_index"
+      }
+    },
+    {
+      "id": "node_math",
+      "type": "customNode",
+      "position": { "x": 450, "y": 550 },
+      "data": {
+        "label": "Calculate Complement",
+        "type": "ds_math",
+        "icon": "Target",
+        "color": "#8b5cf6",
+        "desc": "complement = 9 - current_num",
+        "operation": "subtract",
+        "operand1": "9",
+        "operand2": "[current_num]",
+        "outputVar": "complement"
+      }
+    },
+    {
+      "id": "node_if",
+      "type": "customNode",
+      "position": { "x": 800, "y": 550 },
+      "data": {
+        "label": "If Complement in Hash Map",
+        "type": "logic_if",
+        "icon": "GitBranch",
+        "color": "#f59e0b",
+        "desc": "Check seen_map",
+        "condition": "contains",
+        "variable1": "[seen_map]",
+        "variable2": "[complement]"
+      }
+    },
+    {
+      "id": "node_success",
+      "type": "customNode",
+      "position": { "x": 1150, "y": 450 },
+      "data": {
+        "label": "Display Result",
+        "type": "display",
+        "icon": "MonitorPlay",
+        "color": "#3b82f6",
+        "desc": "Solution Found!",
+        "title": "Two Sum Solved",
+        "content": "Indices found! Complement index: [seen_map][complement], Current index: [current_index]",
+        "format": "text"
+      }
+    },
+    {
+      "id": "node_add_dict",
+      "type": "customNode",
+      "position": { "x": 1150, "y": 650 },
+      "data": {
+        "label": "Add to Hash Map",
+        "type": "ds_dict",
+        "icon": "Hash",
+        "color": "#8b5cf6",
+        "desc": "seen_map[current_num] = current_index",
+        "operation": "set",
+        "dictVar": "[seen_map]",
+        "key": "[current_num]",
+        "value": "[current_index]"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_trigger_initlist",
+      "source": "node_trigger",
+      "target": "node_init_list",
+      "animated": true
+    },
+    {
+      "id": "e_initlist_initdict",
+      "source": "node_init_list",
+      "target": "node_init_dict",
+      "animated": true
+    },
+    {
+      "id": "e_initdict_loop",
+      "source": "node_init_dict",
+      "target": "node_loop",
+      "animated": true
+    },
+    {
+      "id": "e_loop_math",
+      "source": "node_loop",
+      "target": "node_math",
+      "animated": true
+    },
+    {
+      "id": "e_math_if",
+      "source": "node_math",
+      "target": "node_if",
+      "animated": true
+    },
+    {
+      "id": "e_if_success",
+      "source": "node_if",
+      "target": "node_success",
+      "label": "True",
+      "animated": true
+    },
+    {
+      "id": "e_if_adddict",
+      "source": "node_if",
+      "target": "node_add_dict",
+      "label": "False",
+      "animated": true
+    }
+  ]
+}

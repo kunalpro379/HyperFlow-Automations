@@ -1,0 +1,288 @@
+{
+  "nodes": [
+    {
+      "id": "node_trigger",
+      "type": "customNode",
+      "data": {
+        "type": "trigger",
+        "label": "On Webhook Received",
+        "icon": "Webhook",
+        "color": "#10b981"
+      },
+      "position": {
+        "x": 100,
+        "y": 100
+      }
+    },
+    {
+      "id": "node_mkdir",
+      "type": "customNode",
+      "data": {
+        "type": "win_os_action",
+        "label": "Create Folder",
+        "icon": "Settings",
+        "color": "#111827",
+        "os_action": "mkdir",
+        "params": {
+          "path": "C:\\IDOLIZE_OCT\\MyExcelAutomation"
+        }
+      },
+      "position": {
+        "x": 100,
+        "y": 200
+      }
+    },
+    {
+      "id": "node_start_excel",
+      "type": "customNode",
+      "data": {
+        "type": "win_run_cmd",
+        "label": "Start Excel",
+        "icon": "Terminal",
+        "color": "#111827",
+        "command": "start excel",
+        "wait": false,
+        "timeout": 10
+      },
+      "position": {
+        "x": 100,
+        "y": 300
+      }
+    },
+    {
+      "id": "node_wait_excel",
+      "type": "customNode",
+      "data": {
+        "type": "win_wait_element",
+        "label": "Wait For Excel",
+        "icon": "Timer",
+        "color": "#111827",
+        "title": "Excel",
+        "timeout": 15
+      },
+      "position": {
+        "x": 100,
+        "y": 400
+      }
+    },
+    {
+      "id": "node_new_workbook",
+      "type": "customNode",
+      "data": {
+        "type": "win_send_keys",
+        "label": "New Workbook",
+        "icon": "Code",
+        "color": "#111827",
+        "keys": "^n",
+        "title": "Excel"
+      },
+      "position": {
+        "x": 100,
+        "y": 500
+      }
+    },
+    {
+      "id": "node_wait_new",
+      "type": "customNode",
+      "data": {
+        "type": "win_os_action",
+        "label": "Wait 2s",
+        "icon": "Settings",
+        "color": "#111827",
+        "os_action": "sleep",
+        "params": {
+          "seconds": 2
+        }
+      },
+      "position": {
+        "x": 100,
+        "y": 600
+      }
+    },
+    {
+      "id": "node_type_val1",
+      "type": "customNode",
+      "data": {
+        "type": "win_send_keys",
+        "label": "Populate Values",
+        "icon": "Code",
+        "color": "#111827",
+        "keys": "Name{TAB}Age{ENTER}Kunal{TAB}25{ENTER}"
+      },
+      "position": {
+        "x": 100,
+        "y": 700
+      }
+    },
+    {
+      "id": "node_save",
+      "type": "customNode",
+      "data": {
+        "type": "win_send_keys",
+        "label": "Save Shortcut",
+        "icon": "Code",
+        "color": "#111827",
+        "keys": "^s"
+      },
+      "position": {
+        "x": 100,
+        "y": 800
+      }
+    },
+    {
+      "id": "node_wait_save",
+      "type": "customNode",
+      "data": {
+        "type": "win_wait_element",
+        "label": "Wait Save Dialog",
+        "icon": "Timer",
+        "color": "#111827",
+        "title": "Save As",
+        "timeout": 5
+      },
+      "position": {
+        "x": 100,
+        "y": 900
+      }
+    },
+    {
+      "id": "node_type_path",
+      "type": "customNode",
+      "data": {
+        "type": "win_type_text",
+        "label": "Type File Path",
+        "icon": "Type",
+        "color": "#111827",
+        "title": "Save As",
+        "text": "C:\\IDOLIZE_OCT\\MyExcelAutomation\\data.xlsx",
+        "selector": "ClassName:Edit"
+      },
+      "position": {
+        "x": 100,
+        "y": 1000
+      }
+    },
+    {
+      "id": "node_click_save",
+      "type": "customNode",
+      "data": {
+        "type": "win_click",
+        "label": "Click Save",
+        "icon": "MousePointer",
+        "color": "#111827",
+        "title": "Save As",
+        "selector": "Name:Save"
+      },
+      "position": {
+        "x": 100,
+        "y": 1100
+      }
+    },
+    {
+      "id": "node_close",
+      "type": "customNode",
+      "data": {
+        "type": "win_close_app",
+        "label": "Close Excel",
+        "icon": "RotateCcw",
+        "color": "#111827",
+        "title": "Excel",
+        "force": false
+      },
+      "position": {
+        "x": 100,
+        "y": 1200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_trigger_mkdir",
+      "source": "node_trigger",
+      "target": "node_mkdir",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_mkdir_start_excel",
+      "source": "node_mkdir",
+      "target": "node_start_excel",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_start_wait",
+      "source": "node_start_excel",
+      "target": "node_wait_excel",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_wait_new",
+      "source": "node_wait_excel",
+      "target": "node_new_workbook",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_new_wait",
+      "source": "node_new_workbook",
+      "target": "node_wait_new",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_wait_type",
+      "source": "node_wait_new",
+      "target": "node_type_val1",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_type_save",
+      "source": "node_type_val1",
+      "target": "node_save",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_save_waitsave",
+      "source": "node_save",
+      "target": "node_wait_save",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_waitsave_typepath",
+      "source": "node_wait_save",
+      "target": "node_type_path",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_typepath_clicksave",
+      "source": "node_type_path",
+      "target": "node_click_save",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "e_clicksave_close",
+      "source": "node_click_save",
+      "target": "node_close",
+      "type": "customEdge",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    }
+  ]
+}
