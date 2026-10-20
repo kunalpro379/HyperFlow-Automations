@@ -1,0 +1,89 @@
+- generic [ref=e2]:
+  - navigation [ref=e3]:
+    - link "About" [ref=e4] [cursor=pointer]:
+      - /url: https://about.google/?fg=1&utm_source=google-IN&utm_medium=referral&utm_campaign=hp-header
+    - link "Store" [ref=e5] [cursor=pointer]:
+      - /url: https://store.google.com/IN?utm_source=hp_header&utm_medium=google_ooo&utm_campaign=GS100042&hl=en-IN
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - link "Gmail" [ref=e10] [cursor=pointer]:
+          - /url: https://mail.google.com/mail/&ogbl
+        - link "Search for Images" [ref=e12] [cursor=pointer]:
+          - /url: https://www.google.com/imghp?hl=en&ogbl
+          - text: Images
+      - button "Google apps" [ref=e15] [cursor=pointer]
+      - link "Sign in" [ref=e20] [cursor=pointer]:
+        - /url: https://accounts.google.com/ServiceLogin?hl=en&passive=true&continue=https://www.google.com/&ec=futura_exp_og_so_72776762_e
+  - generic [ref=e23]:
+    - link [ref=e25] [cursor=pointer]:
+      - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnupD-O607-4WegTy8k6oQiTVUfdAA:1791490062547&q=World+Space+Week+2026&oi=ddle&noiga=1&ct=568425410&hl=en-GB&si=APenkKlisoOXLiCMwraINHtdqOQii4CK9kOlkQc8Apn-pS60yUBf_9ws80_WNj9LHzMJWXxRlOp1Ldb9pHTh2W7ZOdsE7LrDrb-n_j55Wb2K57JIHBiuWJOBlMYEMjosUMIf738l-zvH0eMBdaXUzmPGcjy0uYiroclbbKQexi4AZAGNo9vg9W8%3D&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQPQgG
+      - img "Learn more about World Space Week 2026" [ref=e27]
+    - button "Share" [ref=e29]
+  - search [ref=e37]:
+    - generic [ref=e39]:
+      - generic [ref=e41]:
+        - button "Add files and tools" [ref=e46] [cursor=pointer]
+        - combobox "Search" [expanded] [active] [ref=e51]:
+          - generic [ref=e117]:
+            - text: Related to recent searches
+            - listbox [ref=e118]:
+              - option "chit chat" [ref=e124]
+              - option "omegle" [ref=e131]
+              - option "monkey" [ref=e138]
+              - option "ometv" [ref=e145]
+              - option "umingle" [ref=e152]
+              - option "monkey app" [ref=e159]
+              - option "emerald chat" [ref=e166]
+              - option "uhmegle" [ref=e173]
+              - option "chitchat gg" [ref=e180]
+              - option "chat with strangers" [ref=e187]
+        - generic [ref=e52]:
+          - generic [ref=e53]:
+            - button "Search by voice" [ref=e56] [cursor=pointer]
+            - button "Search by image" [ref=e61] [cursor=pointer]
+          - link "AI Mode" [ref=e64] [cursor=pointer]
+      - generic [ref=e189]:
+        - button "Google Search" [ref=e194] [cursor=pointer]
+        - button "Report inappropriate predictions" [ref=e195] [cursor=pointer]
+      - generic [ref=e73]:
+        - button "Create images" [ref=e74] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e75]: 🍌
+        - button "Ask about files" [ref=e77] [cursor=pointer]
+        - button "Brainstorm" [ref=e82] [cursor=pointer]
+        - button "I am feeling lucky" [ref=e87] [cursor=pointer]
+  - generic [ref=e91]:
+    - text: "Google offered in:"
+    - link "हिन्दी" [ref=e92] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=hi&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCDs
+    - link "বাংলা" [ref=e93] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=bn&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCDw
+    - link "తెలుగు" [ref=e94] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=te&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCD0
+    - link "मराठी" [ref=e95] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=mr&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCD4
+    - link "தமிழ்" [ref=e96] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=ta&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCD8
+    - link "ગુજરાતી" [ref=e97] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=gu&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCEA
+    - link "ಕನ್ನಡ" [ref=e98] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=kn&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCEE
+    - link "മലയാളം" [ref=e99] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=ml&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCEI
+    - link "ਪੰਜਾਬੀ" [ref=e100] [cursor=pointer]:
+      - /url: https://www.google.com/setprefs?sig=0_6dATbsd1E9yHkZtyQK9YjBMADuM%3D&hl=pa&source=homepage&sa=X&ved=0ahUKEwj6267GnKuXAxXoj-EIHcQ7ADwQ2ZgBCEM
+  - contentinfo [ref=e102]:
+    - generic [ref=e103]: India
+    - generic [ref=e104]:
+      - generic [ref=e105]:
+        - link "Advertising" [ref=e106] [cursor=pointer]:
+          - /url: https://www.google.com/intl/en_in/ads/?subid=ww-ww-et-g-awa-a-g_hpafoot1_1!o2&utm_source=google.com&utm_medium=referral&utm_campaign=google_hpafooter&fg=1
+        - link "Business" [ref=e107] [cursor=pointer]:
+          - /url: https://www.google.com/services/?subid=ww-ww-et-g-awa-a-g_hpbfoot1_1!o2&utm_source=google.com&utm_medium=referral&utm_campaign=google_hpbfooter&fg=1
+        - link "How Search works" [ref=e108] [cursor=pointer]:
+          - /url: https://google.com/search/howsearchworks/?fg=1
+      - generic [ref=e109]:
+        - link "Privacy" [ref=e110] [cursor=pointer]:
+          - /url: https://policies.google.com/privacy?hl=en-IN&fg=1
+        - link "Terms" [ref=e111] [cursor=pointer]:
+          - /url: https://policies.google.com/terms?hl=en-IN&fg=1
+        - button "Settings" [ref=e115] [cursor=pointer]

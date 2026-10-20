@@ -1,0 +1,13 @@
+{
+  "id": "llamaindex-agent-mcp",
+  "name": "LlamaIndex Agent Server",
+  "category": "Frameworks",
+  "description": "LlamaIndex agent workflows and data query engine integration with multi-index routing.",
+  "command": "python",
+  "args": ["-m", "llama_index.core.agent"],
+  "env": {
+    "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+  },
+  "docs": "https://developers.llamaindex.ai/for-agents/",
+  "enabled": false
+}

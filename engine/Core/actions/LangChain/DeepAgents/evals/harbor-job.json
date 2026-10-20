@@ -1,0 +1,6 @@
+{
+  "datasets": ["mda-my-agent-evals"],
+  "concurrency": 1,
+  "attempts": 1,
+  "env": {}
+}

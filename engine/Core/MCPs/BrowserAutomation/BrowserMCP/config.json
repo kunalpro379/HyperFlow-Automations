@@ -1,0 +1,16 @@
+{
+  "id": "browser-mcp",
+  "name": "Browser MCP (BrowserMCP/mcp)",
+  "category": "Browser Automation",
+  "description": "Model Context Provider server that allows AI applications to control Chrome/Chromium via CDP and browser actions.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "@browsermcp/server@latest"
+  ],
+  "env": {},
+  "icon": "Globe",
+  "color": "#3b82f6",
+  "enabled": true,
+  "status": "connected"
+}

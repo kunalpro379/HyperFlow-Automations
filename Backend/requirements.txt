@@ -1,8 +1,0 @@
-fastapi
-uvicorn
-pydantic
-openai
-google-generativeai
-groq
-anthropic
-boto3

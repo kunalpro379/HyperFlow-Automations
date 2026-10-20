@@ -1,0 +1,2 @@
+"""Simulate Config"""
+CONFIG={}

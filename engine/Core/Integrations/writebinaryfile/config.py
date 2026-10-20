@@ -1,0 +1,2 @@
+"""WriteBinaryFile Config"""
+CONFIG={}

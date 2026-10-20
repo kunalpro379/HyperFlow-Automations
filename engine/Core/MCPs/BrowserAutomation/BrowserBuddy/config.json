@@ -1,0 +1,16 @@
+{
+  "id": "browser-buddy",
+  "name": "Browser Buddy (Chrome MV3 Native MCP)",
+  "category": "Browser Automation",
+  "description": "Let your coding agent read your real, logged-in Chrome: MV3 extension + native host + MCP server (read_active_tab, open_and_read_url). Zero dependencies.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "browser-buddy-mcp@latest"
+  ],
+  "env": {},
+  "icon": "Monitor",
+  "color": "#10b981",
+  "enabled": true,
+  "status": "connected"
+}

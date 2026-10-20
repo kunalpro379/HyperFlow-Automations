@@ -1,0 +1,2 @@
+"""ReadBinaryFile Config"""
+CONFIG={}

@@ -1,0 +1,14 @@
+{
+  "id": "mcp-ads-server",
+  "name": "Google Ads & Meta Ads MCP",
+  "category": "Marketing",
+  "description": "Cross-platform campaign management, ad creative optimization, audience targeting, and real-time ROAS analytics.",
+  "command": "npx",
+  "args": ["-y", "@mcp-ads/server"],
+  "env": {
+    "GOOGLE_ADS_DEV_TOKEN": "",
+    "META_ACCESS_TOKEN": ""
+  },
+  "docs": "https://mcp-ads.com/",
+  "enabled": false
+}

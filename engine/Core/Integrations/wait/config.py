@@ -1,0 +1,2 @@
+"""Wait Config"""
+CONFIG={}

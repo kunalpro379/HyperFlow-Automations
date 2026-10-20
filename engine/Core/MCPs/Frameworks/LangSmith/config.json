@@ -1,0 +1,17 @@
+{
+  "id": "langsmith-server",
+  "name": "LangChain & LangSmith Server MCP",
+  "category": "AI Frameworks & Agents",
+  "description": "LangSmith Agent Server Model Context Protocol gateway \u2014 stream traces, invoke specialized sub-agents, and evaluate run performance.",
+  "command": "uvx",
+  "args": [
+    "langsmith-mcp-server@latest"
+  ],
+  "env": {
+    "LANGCHAIN_API_KEY": ""
+  },
+  "icon": "Cpu",
+  "color": "#14b8a6",
+  "enabled": true,
+  "status": "connected"
+}

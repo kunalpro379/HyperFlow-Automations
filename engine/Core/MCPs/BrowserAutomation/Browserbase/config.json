@@ -1,0 +1,18 @@
+{
+  "id": "browserbase",
+  "name": "Browserbase & Stagehand MCP",
+  "category": "Browser Automation",
+  "description": "Serverless browser infrastructure allowing LLMs to control cloud browsers with Browserbase, Stagehand, and captcha-handling.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "@browserbase/mcp-server-browserbase@latest"
+  ],
+  "env": {
+    "BROWSERBASE_API_KEY": ""
+  },
+  "icon": "Cloud",
+  "color": "#6366f1",
+  "enabled": true,
+  "status": "connected"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "surface-ops",
+  "name": "Surface MCP (Surface-ops/surface)",
+  "category": "Browser Automation",
+  "description": "Surface MCP preflight_url for agents \u2014 inspect, sanitize, analyze robots/WAF, and predict web page structure before browser dispatch.",
+  "command": "uvx",
+  "args": [
+    "surface-mcp@latest"
+  ],
+  "env": {},
+  "icon": "ShieldCheck",
+  "color": "#14b8a6",
+  "enabled": true,
+  "status": "connected"
+}

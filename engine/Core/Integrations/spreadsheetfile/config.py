@@ -1,0 +1,2 @@
+"""SpreadsheetFile Config"""
+CONFIG={}

@@ -1,0 +1,2 @@
+"""QuickChart Config"""
+CONFIG={}

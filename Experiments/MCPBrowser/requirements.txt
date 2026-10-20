@@ -1,0 +1,43 @@
+# LLM Providers
+google-genai>=1.20.0
+openai>=1.0.0
+
+# Agent Framework
+langgraph>=0.1.0
+langchain-core>=0.1.0
+
+# MCP Protocol
+mcp>=1.9.0
+
+# Web Framework
+fastapi>=0.104.0
+uvicorn>=0.24.0
+httpx>=0.25.0
+
+# Configuration & Environment
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+pyyaml>=6.0
+python-dotenv>=1.0.1
+
+# Data Storage (Optional but recommended)
+redis>=5.0.0
+sqlalchemy>=2.0.0
+
+# Structured Logging
+structlog>=24.1.0
+python-json-logger>=2.0.0
+
+# Observability (Optional)
+opentelemetry-api>=1.20.0
+opentelemetry-sdk>=1.20.0
+
+# Utilities
+tenacity>=8.2.0
+
+# Development (Optional)
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+black>=23.0.0
+ruff>=0.1.0
+mypy>=1.5.0

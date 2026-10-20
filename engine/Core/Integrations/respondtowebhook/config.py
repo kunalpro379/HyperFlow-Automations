@@ -1,0 +1,2 @@
+"""RespondToWebhook Config"""
+CONFIG={}

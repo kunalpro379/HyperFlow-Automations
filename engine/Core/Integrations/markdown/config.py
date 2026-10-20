@@ -1,0 +1,2 @@
+"""Markdown Config"""
+CONFIG={}

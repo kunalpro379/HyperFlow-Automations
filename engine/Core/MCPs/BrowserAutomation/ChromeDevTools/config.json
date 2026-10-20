@@ -1,0 +1,16 @@
+{
+  "id": "chrome-devtools",
+  "name": "Chrome DevTools MCP (ChromeDevTools/chrome-devtools-mcp)",
+  "category": "Browser Automation",
+  "description": "Official Chrome DevTools Protocol MCP server for coding agents: inspect DOM, network traffic, console logs, performance, and CSS.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "@chromedevtools/mcp@latest"
+  ],
+  "env": {},
+  "icon": "Code2",
+  "color": "#f59e0b",
+  "enabled": true,
+  "status": "connected"
+}

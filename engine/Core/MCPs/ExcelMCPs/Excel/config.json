@@ -1,0 +1,16 @@
+{
+  "id": "excel",
+  "name": "Excel Enterprise MCP (haris-musa & sbroenne)",
+  "category": "Spreadsheets & Office",
+  "description": "Enterprise Microsoft Excel automation suite for creating sheets, reading ranges, writing cells, evaluating formulas, and table styling.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "@sbroenne/mcp-server-excel@latest"
+  ],
+  "env": {},
+  "icon": "FileSpreadsheet",
+  "color": "#107c41",
+  "enabled": true,
+  "status": "connected"
+}

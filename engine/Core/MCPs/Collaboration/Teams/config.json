@@ -1,0 +1,18 @@
+{
+  "id": "teams-server",
+  "name": "Microsoft Teams MCP (InditexTech/mcp-teams-server)",
+  "category": "Collaboration & Messaging",
+  "description": "Microsoft Teams integration MCP server providing capabilities to read channel messages, post automated notifications, reply in threads, and mention users.",
+  "command": "uvx",
+  "args": [
+    "mcp-teams-server@latest"
+  ],
+  "env": {
+    "TEAMS_CLIENT_ID": "",
+    "TEAMS_TENANT_ID": ""
+  },
+  "icon": "MessageSquare",
+  "color": "#4f46e5",
+  "enabled": true,
+  "status": "connected"
+}

@@ -1,0 +1,2 @@
+"""MoveBinaryData Config"""
+CONFIG={}

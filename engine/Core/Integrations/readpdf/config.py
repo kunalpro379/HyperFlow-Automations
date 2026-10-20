@@ -1,0 +1,2 @@
+"""ReadPDF Config"""
+CONFIG={}

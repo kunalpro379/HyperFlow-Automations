@@ -1,0 +1,8 @@
+server:
+  port: 8085
+
+license:
+  # URL of your deployed central AuthServer
+  auth-server-url: ${AUTH_SERVER_URL:http://localhost:8080}
+  internal-api-key: ${INTERNAL_API_KEY:super-secret-internal-key-change-me}
+  cache-ttl-minutes: 15

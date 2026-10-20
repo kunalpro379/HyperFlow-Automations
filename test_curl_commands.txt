@@ -1,0 +1,33 @@
+# ==============================================================================
+# HYPERFLOW & AUTHSERVER - SINGLE-LINED TESTING CURL COMMANDS
+# ==============================================================================
+
+# 1. Health check AuthServer (Port 8080)
+curl -X GET "http://localhost:8080/api/health"
+
+# 2. Check AuthServer Trial & User Validation with Internal API Key (Unauthorized Check)
+curl -X POST "http://localhost:8080/api/auth/validate" -H "Content-Type: application/json" -d "{\"accessToken\":\"test.jwt.token\",\"internalApiKey\":\"super-secret-internal-key-change-me\"}"
+
+# 3. Provision User in Central Database / 7-Day Trial (Port 8080)
+curl -X POST "http://localhost:8080/api/auth/provision" -H "Content-Type: application/json" -d "{\"accessToken\":\"test.jwt.token\"}"
+
+# 4. Get User Trial & License Status with Bearer Token (Port 8080)
+curl -X GET "http://localhost:8080/api/auth/status" -H "Authorization: Bearer test.jwt.token"
+
+# 5. Test Backend Protected Endpoint Without Auth Token (Expects 401 Unauthorized)
+curl -X POST "http://localhost:3000/api/execute-script" -H "Content-Type: application/json" -d "{\"script\":\"print('hello')\"}"
+
+# 6. Test Backend Protected Endpoint With Invalid Token (Expects 403 Forbidden)
+curl -X POST "http://localhost:3000/api/execute-script" -H "Authorization: Bearer invalid_or_expired_jwt" -H "Content-Type: application/json" -d "{\"script\":\"print('hello')\"}"
+
+# 7. Test Backend Protected Endpoint With Valid OAuth Bearer Token (Replace YOUR_SUPABASE_JWT)
+curl -X POST "http://localhost:3000/api/execute-script" -H "Authorization: Bearer YOUR_SUPABASE_JWT" -H "Content-Type: application/json" -d "{\"script\":\"print('hello')\"}"
+
+# 8. Test Node Backend Projects Endpoint (Port 3000)
+curl -X GET "http://localhost:3000/api/projects"
+
+# 9. Test Python Core Backend Health (Port 8000)
+curl -X GET "http://127.0.0.1:8000/health"
+
+# 10. Fetch Supabase OAuth JWKS directly (Cryptographic Public Keys used by AuthServer)
+curl -X GET "https://evpbiehpdhmxhewgfetw.supabase.co/auth/v1/.well-known/jwks.json"

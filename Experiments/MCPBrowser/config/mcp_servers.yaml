@@ -1,0 +1,133 @@
+# Dynamic MCP Server Configuration
+# Add or remove servers here. Agent will discover and route tools automatically.
+# No hardcoding in Python code.
+
+servers:
+  # Primary browser automation via CUA Driver (browser + desktop)
+  computer_use:
+    enabled: true
+    name: "Computer Use Driver"
+    transport: "stdio"
+    command: "cua-driver"
+    args:
+      - "mcp"
+    env:
+      # Optional environment variables for the server
+    timeout_seconds: 30
+    retry_attempts: 3
+    capabilities:
+      - browser
+      - desktop
+      - window_control
+      - screenshot
+      - keyboard
+      - mouse
+    # Health check configuration
+    health_check:
+      enabled: true
+      interval_seconds: 60
+    
+  # Alternative: Playwright MCP for browser-only automation
+  playwright_mcp:
+    enabled: false  # Set to true if you want to use Playwright instead of/alongside CUA
+    name: "Playwright MCP Server"
+    transport: "stdio"
+    command: "npx"
+    args:
+      - "-y"
+      - "@playwright/mcp@latest"
+    env:
+      PLAYWRIGHT_LAUNCH_ARGS: "--disable-blink-features=AutomationControlled"
+    timeout_seconds: 30
+    retry_attempts: 3
+    capabilities:
+      - browser
+      - navigation
+      - dom_interaction
+      - screenshot
+      - trace_recording
+    health_check:
+      enabled: true
+      interval_seconds: 60
+
+  # Optional: Windows UI Automation via Windows-MCP
+  windows_mcp:
+    enabled: false  # Set to true if targeting Windows-specific UI automation
+    name: "Windows UI Automation"
+    transport: "stdio"
+    command: "python"
+    args:
+      - "-m"
+      - "windows_mcp"
+    env:
+    timeout_seconds: 30
+    retry_attempts: 3
+    capabilities:
+      - windows_ui
+      - accessibility
+      - window_control
+      - screenshot
+    health_check:
+      enabled: true
+      interval_seconds: 60
+
+  # Optional: Selenium-based browser automation
+  selenium_mcp:
+    enabled: false
+    name: "Selenium MCP"
+    transport: "stdio"
+    command: "python"
+    args:
+      - "-m"
+      - "selenium_mcp"
+    env:
+    timeout_seconds: 45  # Selenium can be slower
+    retry_attempts: 2
+    capabilities:
+      - browser
+      - webdriver
+      - element_interaction
+    health_check:
+      enabled: true
+      interval_seconds: 60
+
+  # Optional: Chrome DevTools Protocol
+  chrome_devtools:
+    enabled: false
+    name: "Chrome DevTools"
+    transport: "stdio"
+    command: "python"
+    args:
+      - "-m"
+      - "chrome_devtools_mcp"
+    env:
+      CDP_HOST: "localhost"
+      CDP_PORT: "9222"
+    timeout_seconds: 30
+    retry_attempts: 2
+    capabilities:
+      - browser_debugging
+      - performance_monitoring
+      - network_inspection
+    health_check:
+      enabled: true
+      interval_seconds: 60
+
+# Tool discovery and capability mapping
+tool_discovery:
+  # How often to refresh tool list from servers (minutes)
+  cache_ttl_minutes: 60
+  # Limit number of tools returned in a single request
+  max_tools_per_request: 50
+  # Filter out tools with these patterns (regex)
+  exclude_patterns:
+    - "^_.*"  # Private tools
+    - "^debug_.*"
+
+# Capability resolution
+capability_mapping:
+  # Map agent capability requests to server capabilities
+  browser: ["browser", "navigation", "dom_interaction"]
+  desktop: ["desktop", "window_control", "screenshot", "keyboard", "mouse"]
+  windows: ["windows_ui", "accessibility"]
+  debugging: ["browser_debugging", "performance_monitoring"]

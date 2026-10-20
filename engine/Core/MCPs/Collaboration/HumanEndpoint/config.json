@@ -1,0 +1,17 @@
+{
+  "id": "human-endpoint",
+  "name": "HumanEndpoint (Ground Truth & HITL)",
+  "category": "Collaboration & Messaging",
+  "description": "Real-world ground truth and Human-in-the-Loop verification endpoint for autonomous AI agents requiring explicit human sign-off.",
+  "command": "uvx",
+  "args": [
+    "humanendpoint-mcp@latest"
+  ],
+  "env": {
+    "HUMAN_ENDPOINT_KEY": ""
+  },
+  "icon": "UserCheck",
+  "color": "#10b981",
+  "enabled": true,
+  "status": "connected"
+}

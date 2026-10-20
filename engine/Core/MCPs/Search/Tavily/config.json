@@ -1,0 +1,18 @@
+{
+  "id": "tavily-search",
+  "name": "Tavily Search & Crawl MCP (tavily-ai/tavily-mcp)",
+  "category": "Search & Web",
+  "description": "Production ready MCP server with real-time AI search, raw content extraction, site mapping & asynchronous web crawling.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "tavily-mcp@latest"
+  ],
+  "env": {
+    "TAVILY_API_KEY": ""
+  },
+  "icon": "Compass",
+  "color": "#0ea5e9",
+  "enabled": true,
+  "status": "connected"
+}

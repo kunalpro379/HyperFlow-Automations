@@ -1,0 +1,2 @@
+"""Merge Config"""
+CONFIG={}

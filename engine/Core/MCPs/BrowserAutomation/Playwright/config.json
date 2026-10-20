@@ -1,0 +1,16 @@
+{
+  "id": "playwright",
+  "name": "Playwright MCP (microsoft/playwright-mcp)",
+  "category": "Browser Automation",
+  "description": "Official Microsoft Playwright Model Context Protocol server for cross-browser execution, PDF generation, visual assertions, and multi-tab testing.",
+  "command": "npx",
+  "args": [
+    "-y",
+    "@playwright/mcp@latest"
+  ],
+  "env": {},
+  "icon": "Globe",
+  "color": "#ec4899",
+  "enabled": true,
+  "status": "connected"
+}

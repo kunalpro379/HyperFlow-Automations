@@ -1,0 +1,13 @@
+{
+  "id": "hyperresearch-mcp",
+  "name": "Hyperresearch Server",
+  "category": "Research",
+  "description": "Deep academic citation graphs, arXiv paper extraction, multi-source literature review synthesis, and scientific hypothesis generation.",
+  "command": "npx",
+  "args": ["-y", "hyperresearch-mcp"],
+  "env": {
+    "HYPERRESEARCH_API_KEY": ""
+  },
+  "docs": "https://hyperresearch.ai/docs/mcp",
+  "enabled": false
+}

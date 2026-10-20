@@ -1,0 +1,2 @@
+"""ManualTrigger Config"""
+CONFIG={}

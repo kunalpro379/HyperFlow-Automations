@@ -1,0 +1,3 @@
+[    1282ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://chitchat.com/cdnjs.cloudflare.com/ajax/libs/fancybox/2.1.5/jquery.fancybox.min.js:0
+[    2335ms] [LOG] JQMIGRATE: Migrate is installed, version 3.0.1 @ https://chitchat.com/js/jquery-3.0.0.min.js:30
+[    2986ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://chitchat.com/favicon.ico:0

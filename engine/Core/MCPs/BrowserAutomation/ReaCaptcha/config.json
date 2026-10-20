@@ -1,0 +1,17 @@
+{
+  "id": "rea-captcha",
+  "name": "Rea-Captcha Solver MCP",
+  "category": "Browser Automation",
+  "description": "Keep browser agents moving forward \u2014 AI-assisted solver for reCAPTCHA v2/v3, hCaptcha, Turnstile, and slider puzzles.",
+  "command": "uvx",
+  "args": [
+    "rea-captcha-mcp@latest"
+  ],
+  "env": {
+    "REACAPTCHA_API_KEY": ""
+  },
+  "icon": "Key",
+  "color": "#ef4444",
+  "enabled": true,
+  "status": "connected"
+}

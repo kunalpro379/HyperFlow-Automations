@@ -1,0 +1,13 @@
+{
+  "id": "pandastock-mcp",
+  "name": "PandaStockSDK",
+  "category": "Finance",
+  "description": "Real-time stock ticker streaming, level-2 depth market data, historical ticks, and technical analysis indicators.",
+  "command": "python",
+  "args": ["-m", "pandastocksdk.server"],
+  "env": {
+    "PANDASTOCK_API_TOKEN": ""
+  },
+  "docs": "https://github.com/D-Asce/pandastocksdk",
+  "enabled": false
+}

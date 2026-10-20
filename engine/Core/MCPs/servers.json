@@ -1,0 +1,322 @@
+{
+  "browserbase": {
+    "id": "browserbase",
+    "name": "Browserbase & Stagehand MCP",
+    "category": "Browser Automation",
+    "description": "Serverless browser infrastructure allowing LLMs to control cloud browsers with Browserbase, Stagehand, and captcha-handling.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@browserbase/mcp-server-browserbase@latest"
+    ],
+    "env": {
+      "BROWSERBASE_API_KEY": ""
+    },
+    "icon": "Cloud",
+    "color": "#6366f1",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/Browserbase"
+  },
+  "browser-buddy": {
+    "id": "browser-buddy",
+    "name": "Browser Buddy (Chrome MV3 Native MCP)",
+    "category": "Browser Automation",
+    "description": "Let your coding agent read your real, logged-in Chrome: MV3 extension + native host + MCP server (read_active_tab, open_and_read_url). Zero dependencies.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "browser-buddy-mcp@latest"
+    ],
+    "env": {},
+    "icon": "Monitor",
+    "color": "#10b981",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/BrowserBuddy"
+  },
+  "browser-mcp": {
+    "id": "browser-mcp",
+    "name": "Browser MCP (BrowserMCP/mcp)",
+    "category": "Browser Automation",
+    "description": "Model Context Provider server that allows AI applications to control Chrome/Chromium via CDP and browser actions.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@browsermcp/server@latest"
+    ],
+    "env": {},
+    "icon": "Globe",
+    "color": "#3b82f6",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/BrowserMCP"
+  },
+  "chrome-devtools": {
+    "id": "chrome-devtools",
+    "name": "Chrome DevTools MCP (ChromeDevTools/chrome-devtools-mcp)",
+    "category": "Browser Automation",
+    "description": "Official Chrome DevTools Protocol MCP server for coding agents: inspect DOM, network traffic, console logs, performance, and CSS.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@chromedevtools/mcp@latest"
+    ],
+    "env": {},
+    "icon": "Code2",
+    "color": "#f59e0b",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/ChromeDevTools"
+  },
+  "playwright": {
+    "id": "playwright",
+    "name": "Playwright MCP (microsoft/playwright-mcp)",
+    "category": "Browser Automation",
+    "description": "Official Microsoft Playwright Model Context Protocol server for cross-browser execution, PDF generation, visual assertions, and multi-tab testing.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@playwright/mcp@latest"
+    ],
+    "env": {},
+    "icon": "Globe",
+    "color": "#ec4899",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/Playwright"
+  },
+  "rea-captcha": {
+    "id": "rea-captcha",
+    "name": "Rea-Captcha Solver MCP",
+    "category": "Browser Automation",
+    "description": "Keep browser agents moving forward \u2014 AI-assisted solver for reCAPTCHA v2/v3, hCaptcha, Turnstile, and slider puzzles.",
+    "command": "uvx",
+    "args": [
+      "rea-captcha-mcp@latest"
+    ],
+    "env": {
+      "REACAPTCHA_API_KEY": ""
+    },
+    "icon": "Key",
+    "color": "#ef4444",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/ReaCaptcha"
+  },
+  "surface-ops": {
+    "id": "surface-ops",
+    "name": "Surface MCP (Surface-ops/surface)",
+    "category": "Browser Automation",
+    "description": "Surface MCP preflight_url for agents \u2014 inspect, sanitize, analyze robots/WAF, and predict web page structure before browser dispatch.",
+    "command": "uvx",
+    "args": [
+      "surface-mcp@latest"
+    ],
+    "env": {},
+    "icon": "ShieldCheck",
+    "color": "#14b8a6",
+    "enabled": true,
+    "status": "connected",
+    "folder": "BrowserAutomation/SurfaceOps"
+  },
+  "human-endpoint": {
+    "id": "human-endpoint",
+    "name": "HumanEndpoint (Ground Truth & HITL)",
+    "category": "Collaboration & Messaging",
+    "description": "Real-world ground truth and Human-in-the-Loop verification endpoint for autonomous AI agents requiring explicit human sign-off.",
+    "command": "uvx",
+    "args": [
+      "humanendpoint-mcp@latest"
+    ],
+    "env": {
+      "HUMAN_ENDPOINT_KEY": ""
+    },
+    "icon": "UserCheck",
+    "color": "#10b981",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Collaboration/HumanEndpoint"
+  },
+  "teams-server": {
+    "id": "teams-server",
+    "name": "Microsoft Teams MCP (InditexTech/mcp-teams-server)",
+    "category": "Collaboration & Messaging",
+    "description": "Microsoft Teams integration MCP server providing capabilities to read channel messages, post automated notifications, reply in threads, and mention users.",
+    "command": "uvx",
+    "args": [
+      "mcp-teams-server@latest"
+    ],
+    "env": {
+      "TEAMS_CLIENT_ID": "",
+      "TEAMS_TENANT_ID": ""
+    },
+    "icon": "MessageSquare",
+    "color": "#4f46e5",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Collaboration/Teams"
+  },
+  "pdf-mcp": {
+    "id": "pdf-mcp",
+    "name": "PDF RAG & OCR MCP (jztan/pdf-mcp)",
+    "category": "Documents & RAG",
+    "description": "Agentic RAG with hybrid semantic + keyword search, selective page reads, tables, images, OCR, chart data, and multi-column layouts across PDF documents.",
+    "command": "uvx",
+    "args": [
+      "pdf-mcp@latest"
+    ],
+    "env": {},
+    "icon": "FileText",
+    "color": "#e11d48",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Documents/PDF"
+  },
+  "excel": {
+    "id": "excel",
+    "name": "Excel Enterprise MCP (haris-musa & sbroenne)",
+    "category": "Spreadsheets & Office",
+    "description": "Enterprise Microsoft Excel automation suite for creating sheets, reading ranges, writing cells, evaluating formulas, and table styling.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@sbroenne/mcp-server-excel@latest"
+    ],
+    "env": {},
+    "icon": "FileSpreadsheet",
+    "color": "#107c41",
+    "enabled": true,
+    "status": "connected",
+    "folder": "ExcelMCPs/Excel"
+  },
+  "pandastock-mcp": {
+    "id": "pandastock-mcp",
+    "name": "PandaStockSDK",
+    "category": "Finance",
+    "description": "Real-time stock ticker streaming, level-2 depth market data, historical ticks, and technical analysis indicators.",
+    "command": "python",
+    "args": [
+      "-m",
+      "pandastocksdk.server"
+    ],
+    "env": {
+      "PANDASTOCK_API_TOKEN": ""
+    },
+    "docs": "https://github.com/D-Asce/pandastocksdk",
+    "enabled": true,
+    "folder": "Finance/PandaStock",
+    "status": "connected"
+  },
+  "langsmith-server": {
+    "id": "langsmith-server",
+    "name": "LangChain & LangSmith Server MCP",
+    "category": "AI Frameworks & Agents",
+    "description": "LangSmith Agent Server Model Context Protocol gateway \u2014 stream traces, invoke specialized sub-agents, and evaluate run performance.",
+    "command": "uvx",
+    "args": [
+      "langsmith-mcp-server@latest"
+    ],
+    "env": {
+      "LANGCHAIN_API_KEY": ""
+    },
+    "icon": "Cpu",
+    "color": "#14b8a6",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Frameworks/LangSmith"
+  },
+  "llamaindex-agent-mcp": {
+    "id": "llamaindex-agent-mcp",
+    "name": "LlamaIndex Agent Server",
+    "category": "Frameworks",
+    "description": "LlamaIndex agent workflows and data query engine integration with multi-index routing.",
+    "command": "python",
+    "args": [
+      "-m",
+      "llama_index.core.agent"
+    ],
+    "env": {
+      "OPENAI_API_KEY": "${OPENAI_API_KEY}"
+    },
+    "docs": "https://developers.llamaindex.ai/for-agents/",
+    "enabled": true,
+    "folder": "Frameworks/LlamaIndex",
+    "status": "connected"
+  },
+  "mcp-ads-server": {
+    "id": "mcp-ads-server",
+    "name": "Google Ads & Meta Ads MCP",
+    "category": "Marketing",
+    "description": "Cross-platform campaign management, ad creative optimization, audience targeting, and real-time ROAS analytics.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@mcp-ads/server"
+    ],
+    "env": {
+      "GOOGLE_ADS_DEV_TOKEN": "",
+      "META_ACCESS_TOKEN": ""
+    },
+    "docs": "https://mcp-ads.com/",
+    "enabled": true,
+    "folder": "Marketing/Ads",
+    "status": "connected"
+  },
+  "hyperresearch-mcp": {
+    "id": "hyperresearch-mcp",
+    "name": "Hyperresearch Server",
+    "category": "Research",
+    "description": "Deep academic citation graphs, arXiv paper extraction, multi-source literature review synthesis, and scientific hypothesis generation.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "hyperresearch-mcp"
+    ],
+    "env": {
+      "HYPERRESEARCH_API_KEY": ""
+    },
+    "docs": "https://hyperresearch.ai/docs/mcp",
+    "enabled": true,
+    "folder": "Research/Hyperresearch",
+    "status": "connected"
+  },
+  "brave-search": {
+    "id": "brave-search",
+    "name": "Brave Search MCP (brave/brave-search-mcp-server)",
+    "category": "Search & Web",
+    "description": "Fast, privacy-first web & local search MCP server powered by the official Brave Search API.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-brave-search"
+    ],
+    "env": {
+      "BRAVE_API_KEY": ""
+    },
+    "icon": "Search",
+    "color": "#f97316",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Search/BraveSearch"
+  },
+  "tavily-search": {
+    "id": "tavily-search",
+    "name": "Tavily Search & Crawl MCP (tavily-ai/tavily-mcp)",
+    "category": "Search & Web",
+    "description": "Production ready MCP server with real-time AI search, raw content extraction, site mapping & asynchronous web crawling.",
+    "command": "npx",
+    "args": [
+      "-y",
+      "tavily-mcp@latest"
+    ],
+    "env": {
+      "TAVILY_API_KEY": ""
+    },
+    "icon": "Compass",
+    "color": "#0ea5e9",
+    "enabled": true,
+    "status": "connected",
+    "folder": "Search/Tavily"
+  }
+}

@@ -1,0 +1,280 @@
+- generic [active] [ref=f3e1]:
+  - generic:
+    - generic:
+      - link "Skip to main content" [ref=f3e2] [cursor=pointer]
+      - link "Accessibility help" [ref=f3e3] [cursor=pointer]:
+        - /url: https://support.google.com/websearch/answer/181196?hl=en-IN
+  - generic [ref=f3e8]:
+    - search [ref=f3e9]:
+      - generic [ref=f3e12]:
+        - link [ref=f3e13] [cursor=pointer]:
+          - /url: https://www.google.com/webhp?hl=en&ictx=0&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQpYkNegQIBhAG
+          - img "Go to Google Home" [ref=f3e14]
+        - generic [ref=f3e15]:
+          - combobox "Search" [ref=f3e17]: youtube nural breakdown avb channel youtube nural breakdown avb channel
+          - generic [ref=f3e18]:
+            - button "Clear" [ref=f3e22] [cursor=pointer]
+            - generic [ref=f3e27]:
+              - button "Search by voice" [ref=f3e30] [cursor=pointer]
+              - button "Search by image" [ref=f3e35] [cursor=pointer]
+    - generic [ref=f3e38]:
+      - button "Settings" [ref=f3e40] [cursor=pointer]
+      - button "Share" [ref=f3e45] [cursor=pointer]
+      - generic [ref=f3e51]:
+        - button "Google apps" [ref=f3e53] [cursor=pointer]
+        - link "Sign in" [ref=f3e58] [cursor=pointer]:
+          - /url: https://accounts.google.com/ServiceLogin?hl=en&passive=true&continue=https://www.google.com/search%3Fq%3Dyoutube%2Bnural%2Bbreakdown%2Bavb%2Bchannel%26sca_esv%3Dad2f53e9788d7fab%26sxsrf%3DAPpeQnvEK5uzwdXS5DANiGFRFLUt9754SA%253A1791486284413%26source%3Dhp%26ei%3DTOnHasuPGMakhvcPhcKw8QQ%26iflsig%3DABILxe8AAAAAasf3XNsMm52blxmKrkTemhRwD7lzpo-n%26ved%3D0ahUKEwjL5ee8jquXAxVGkuEIHQUhLE4Q4dUDCC8%26uact%3D5%26oq%3Dyoutube%2Bnural%2Bbreakdown%2Bavb%2Bchannel%26gs_lp%3DEgdnd3Mtd2l6IiN5b3V0dWJlIG51cmFsIGJyZWFrZG93biBhdmIgY2hhbm5lbDIHECEYChigAUjoB1AAWABwAHgAkAEAmAGGAaABhgGqAQMwLjGwAQC4AQPIAQD4AQGYAgGgApIBmAMA4gMEGAAgXeIDBBgAIF7iAwQYACBf4gMEGAAgYOIDBBgAIGHiAwQYACBikgcDMC4xoAfRArIHAzAuMbgHkgHCBwMyLTHIBwSACAE%26sclient%3Dgws-wiz%26sei%3DT-nHav3BHu6lhvcP_MT66AM&ec=futura_srp_og_si_72236_p
+  - generic [ref=f3e61]:
+    - navigation [ref=f3e67]:
+      - generic [ref=f3e73]:
+        - list [ref=f3e74]:
+          - listitem [ref=f3e75]:
+            - link "AI Mode" [ref=f3e78] [cursor=pointer]:
+              - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&udm=50&source=hp&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&vsint=&aep=1&ntc=1&cs=0&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ2J8OegQIFBAD
+          - listitem [ref=f3e82]:
+            - link "All" [disabled] [ref=f3e83]
+          - listitem [ref=f3e86]:
+            - link "Videos" [ref=f3e87] [cursor=pointer]:
+              - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&udm=vids&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&q=youtube+nural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQtKgLegQIGhAB
+          - listitem [ref=f3e90]:
+            - link "Short videos" [ref=f3e91] [cursor=pointer]:
+              - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&udm=short_vids&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&q=youtube+nural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQs6gLegQIFhAB
+          - listitem [ref=f3e94]:
+            - link "Images" [ref=f3e95] [cursor=pointer]:
+              - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&udm=2&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&q=youtube+nural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQtKgLegQIGRAB
+          - listitem [ref=f3e98]:
+            - link "News" [ref=f3e99] [cursor=pointer]:
+              - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=youtube+nural+breakdown+avb+channel&tbm=nws&source=lnms&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ0pQJegQIGBAB
+          - listitem [ref=f3e102]:
+            - link "Forums" [ref=f3e103] [cursor=pointer]:
+              - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&udm=forums&fbs=ABfTbFVyMZGZf1hfvX9uKjN_-G8cxpBkeIeqYwoCbfNVc4vKE96grTuFPBRY0pmGfUF9Jygpeu1wB3cCaVf2ejbzv-xzF_5kX9vt1mZ9eDE3u_rBn7YcC5kv__t_z1-vhnb98xj9cc-oDd14ye33kWX-LaJQrF389HV1nK7tUIZuwMn5-pBQNDMmQ768mR4vkQTjffYkaxOl-w_WjWstuKHikL1fvIttxg&q=youtube+nural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQs6gLegQIFxAB
+          - listitem [ref=f3e106]:
+            - button [ref=f3e107] [cursor=pointer]:
+              - generic "More filters" [ref=f3e108]: More
+        - button "Tools" [ref=f3e115] [cursor=pointer]
+    - heading "Search Results" [level=1] [ref=f3e122]
+    - main [ref=f3e128]:
+      - heading [level=2] [ref=f3e132]:
+        - text: Including results for
+        - link "youtube neural breakdown avb channel" [ref=f3e133] [cursor=pointer]:
+          - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=youtube+neural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ7xYoAHoECBEQAQ
+          - text: youtube
+          - generic [ref=f3e134]: neural
+          - text: breakdown avb channel
+        - generic [ref=f3e135]:
+          - text: Search only for
+          - link "youtube nural breakdown avb channel" [ref=f3e136] [cursor=pointer]:
+            - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=youtube+nural+breakdown+avb+channel&nirf=youtube+neural+breakdown+avb+channel&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8BYoAXoECBEQAg
+      - generic [ref=f3e140]:
+        - generic [ref=f3e143]:
+          - heading "Web results" [level=2] [ref=f3e144]
+          - generic [ref=f3e145]:
+            - generic [ref=f3e148]:
+              - link "Neural Breakdown with AVB YouTube · Neural Breakdown with AVB 36.6K+ followers" [ref=f3e150] [cursor=pointer]:
+                - /url: /goto?url=CAESVwHrOzAVdur1wEShE4TaKK2iv6uO_G60_6E1gDQ3jt_2OsnsuMKiMMByQfUgqilvRENOz9aUE0Td6tcje-moztbwNBJvzrqI4HLDfP4pSGLwAFLYt44xcA
+                - heading "Neural Breakdown with AVB" [level=3] [ref=f3e151]
+                - generic [ref=f3e157]:
+                  - generic [ref=f3e158]: YouTube · Neural Breakdown with AVB
+                  - generic [ref=f3e160]: 36.6K+ followers
+              - button "About this result" [ref=f3e166] [cursor=pointer]
+            - generic [ref=f3e172]:
+              - generic [ref=f3e173]:
+                - emphasis [ref=f3e174]: Neural Breakdown with AVB
+                - text: . 5.2K views. 2 years ago · 34:42 · Complete DSPy Tutorial - Master LLM Prompt Programming in 8 ... Neural Breakdown with AVB · Playlist.
+              - link "Read more" [ref=f3e175] [cursor=pointer]:
+                - /url: /goto?url=CAES4gEB6zswFZkZVX2upe5X3Y2lOO_ZAuqa3UHubB4FJ4mLGSC1ZYDRmYjoZernchAL0aSJ3p8K55JEYoj30bVoClDAPSI5pqWEFvWFBMzjVGqETfAVYJjR-MkH6ex2zAnhBCWh13trqo5OtQI3KRX7j0K3OuPF-AYwDnh64HnGgk_XDPBXPnbBElKf0d738G0QBAAZ5IbfY-vIiGzYsaTNa7KwDMsknenxUj0SF1VbxRxLifBQ0ModUT2a6Arueb3KU0_4zgn95I0HX-xTJHfkPp67IdXFlT5tEu-kyy_4bW9mW0cx
+        - generic [ref=f3e186]:
+          - heading "Thinking" [level=2] [ref=f3e190]
+          - progressbar "Generating" [ref=f3e193]
+        - generic [ref=f3e201]:
+          - generic [ref=f3e204]:
+            - link "From Attention to Generative Language Models - One line of ... YouTube · Neural Breakdown with AVB 8.5K+ views · 1 year ago" [ref=f3e206] [cursor=pointer]:
+              - /url: /goto?url=CAESYwHrOzAVi5ybzXjPNR8wYzuBwE9QI0N6dHr-jvxykqFWQDueFaYlYm33SGKt2e9BeIUWOhFEi8_y8GRZAjIPGTHzce-ScO7MLG-krW75YwLsGYrWrAUZzPNr4xrrwjsc-V_I7w
+              - heading "From Attention to Generative Language Models - One line of ..." [level=3] [ref=f3e207]
+              - generic [ref=f3e213]:
+                - generic [ref=f3e214]: YouTube · Neural Breakdown with AVB
+                - generic [ref=f3e216]: 8.5K+ views · 1 year ago
+            - button "About this result" [ref=f3e222] [cursor=pointer]
+          - generic [ref=f3e227]:
+            - button "From Attention to Generative Language Models - One line of ... by Neural Breakdown with AVB on YouTube. Play on Google. 47:09" [ref=f3e228] [cursor=pointer]:
+              - generic [ref=f3e229]: 47:09
+            - generic [ref=f3e245]: Building awesome Speech To Text Transformers from scratch - One line of Pytorch at a time! Neural Breakdown with AVB · 12K views ; Neural ...
+          - button "10 key moments in this video" [ref=f3e251] [cursor=pointer]
+        - generic [ref=f3e267]:
+          - generic [ref=f3e270]:
+            - link "This simple example will change how you think about it YouTube · Neural Breakdown with AVB 14.8K+ views · 2 years ago" [ref=f3e272] [cursor=pointer]:
+              - /url: /goto?url=CAESYwHrOzAVtyBUgbDm4CXfi3PwIER0YD5CU3hF_VdjKrMX1b_ilWcdp0XuWApf6ffeqQD6ZRFx24bb4aX3mB7wrFL0_VGfQm2HbE0xtSzhou7Y6ooTbV9jU9HLdmTdH5SWdn-2Zw
+              - heading "This simple example will change how you think about it" [level=3] [ref=f3e273]
+              - generic [ref=f3e279]:
+                - generic [ref=f3e280]: YouTube · Neural Breakdown with AVB
+                - generic [ref=f3e282]: 14.8K+ views · 2 years ago
+            - button "About this result" [ref=f3e288] [cursor=pointer]
+          - generic [ref=f3e293]:
+            - button "This simple example will change how you think about it by Neural Breakdown with AVB on YouTube. Play on Google. 18:06" [ref=f3e294] [cursor=pointer]:
+              - generic [ref=f3e295]: 18:06
+            - generic [ref=f3e311]: Go to channel Neural Breakdown with AVB · The many amazing things about Self-Attention and why they work. Neural Breakdown with AVB•9.5K views.
+          - button "12 key moments in this video" [ref=f3e317] [cursor=pointer]
+        - generic [ref=f3e333]:
+          - generic [ref=f3e336]:
+            - link "How I trained INSANELY fast JEV Decision Models from ... YouTube · Neural Breakdown with AVB 32.2K+ views · 4 days ago" [ref=f3e338] [cursor=pointer]:
+              - /url: /goto?url=CAESYwHrOzAVKXXROVwIzde3klqfyxGRkaeYindANm-yHgSHNBs9CpsbpDnLBlJQSrAjhB9sjAwxLXffvB0PKg9PRnoXlZTO5iGp6FrZOFOzdf13DB7zQ8rAzp_VnJIcAKGaB5Jj5w
+              - heading "How I trained INSANELY fast JEV Decision Models from ..." [level=3] [ref=f3e339]
+              - generic [ref=f3e345]:
+                - generic [ref=f3e346]: YouTube · Neural Breakdown with AVB
+                - generic [ref=f3e348]: 32.2K+ views · 4 days ago
+            - button "About this result" [ref=f3e354] [cursor=pointer]
+          - generic [ref=f3e359]:
+            - button "How I trained INSANELY fast JEV Decision Models from ... by Neural Breakdown with AVB on YouTube. Play on Google. 1:48:59" [ref=f3e360] [cursor=pointer]:
+              - generic [ref=f3e361]: 1:48:59
+            - generic [ref=f3e377]: Go to channel Neural Breakdown with AVB · Live coding Jev from Scratch | Understanding Qwen architecture. Neural Breakdown with AVB•20K views.
+        - generic [ref=f3e382]:
+          - generic [ref=f3e385]:
+            - link "Neural Breakdown with AVB YouTube https://www.youtube.com › channel › videos" [ref=f3e387] [cursor=pointer]:
+              - /url: /goto?url=CAESdwHrOzAVQu-3ydjYbPnDi4ChKSF-3a14csdO7l39cx4C3klLs6XMyISjxyq-SLp4vFxlTjMGxdUl-A4GfC7d3Xl01JsEbN-2eDGWI1ZJHzITMfjS2rzYGhbAbBBcJuSdKShTVZXz8A-C8sWiZT5piMqoHxGs4DMc
+              - heading "Neural Breakdown with AVB" [level=3] [ref=f3e388]
+              - generic [ref=f3e394]:
+                - generic [ref=f3e395]: YouTube
+                - generic [ref=f3e397]: https://www.youtube.com › channel › videos
+            - button "About this result" [ref=f3e403] [cursor=pointer]
+          - generic [ref=f3e408]: Share your videos with friends, family, and the world.
+        - generic [ref=f3e413]:
+          - generic [ref=f3e416]:
+            - link "Avishek Biswas - Neural Breakdown on YouTube | Sr ML ... LinkedIn · Avishek Biswas 890+ followers" [ref=f3e418] [cursor=pointer]:
+              - /url: /goto?url=CAESYQHrOzAVbyAjz31HZQJEKEjZOEqU5JoXFaR-bM5f5jWafEQXI5qZitJzvEYLOLAq15FO2FYeVSO8UPNcVU5SY-bBvpp8p1jVrlZAdMucCTkfZ3OLtmAjxFiHy9d33OC57ak
+              - heading "Avishek Biswas - Neural Breakdown on YouTube | Sr ML ..." [level=3] [ref=f3e419]
+              - generic [ref=f3e425]:
+                - generic [ref=f3e426]: LinkedIn · Avishek Biswas
+                - generic [ref=f3e428]: 890+ followers
+            - button "About this result" [ref=f3e434] [cursor=pointer]
+          - generic [ref=f3e439]:
+            - generic [ref=f3e440]: India · Senior Deep Learning Engineer · Socialtrait
+            - generic [ref=f3e441]:
+              - generic [ref=f3e442]:
+                - text: "Search: \""
+                - emphasis [ref=f3e443]: Neural Breakdown with AVB" on YouTube
+                - text: . I am solo-building Paper Breakdown - a platform that leverages AI to help students and researchers discover ...
+              - link "Read more" [ref=f3e444] [cursor=pointer]:
+                - /url: /goto?url=CAESyAEB6zswFb388m2BN42ktCE0swDqjR62evJwGYFfOSYGf1a-z8Q5lss416VG9OMjyeiEsnVlZNSTu_-wcxaAxzstJr5VKVfXeeCJpJJYhyb_9-ghwMb9W4CsAIWd7N26EJjjtQThlUz6_wTwQKsLpJlfhPY5xquhuHwKGvKXKh2T2FHN2c-hg0sdpucVeoVIsAAsmz90L2fpQa_2qmC3A0f5wQIWlEZO-RYiyNNlFFHUGxbfXhg6SBAPkHleLbTr-YNMIuPnpIGaEw
+        - generic [ref=f3e451]:
+          - generic [ref=f3e454]:
+            - link "DeepSeek just solved LLM inferencing (again) YouTube · Neural Breakdown with AVB 36.8K+ views · 2 weeks ago" [ref=f3e456] [cursor=pointer]:
+              - /url: /goto?url=CAESYwHrOzAVPPqAdGY9wpKR-DNb0c2JZjy0Ip0vywYIelpZV1JX_UOEYPSpz0eFEkAtbK24JH0AD7khz7LUm8hLbLTJepGV-hKeaIlwL_jxuXyKdVUiQVbmxrpIDQBgySSo4xdKFQ
+              - heading "DeepSeek just solved LLM inferencing (again)" [level=3] [ref=f3e457]
+              - generic [ref=f3e463]:
+                - generic [ref=f3e464]: YouTube · Neural Breakdown with AVB
+                - generic [ref=f3e466]: 36.8K+ views · 2 weeks ago
+            - button "About this result" [ref=f3e472] [cursor=pointer]
+          - generic [ref=f3e477]:
+            - button "DeepSeek just solved LLM inferencing (again) by Neural Breakdown with AVB on YouTube. Play on Google. 37:06" [ref=f3e478] [cursor=pointer]:
+              - generic [ref=f3e479]: 37:06
+            - generic [ref=f3e495]: Go to channel Neural Breakdown with AVB · How I trained INSANELY fast JEV Decision Models from scratch (architecture deep-dive). Neural ...
+        - generic [ref=f3e503]:
+          - generic [ref=f3e506]:
+            - link "Live Coding Deepseek Causal Encoder-Decoder YouTube · Neural Breakdown with AVB 3.1K+ views · 3 weeks ago" [ref=f3e508] [cursor=pointer]:
+              - /url: /goto?url=CAESYwHrOzAVdIBU66wiqOdrcuVXW4E1ZwkGSchDnu_kWEKbYz39x53u8l5kUZYUQn8GyJcqyVbL_AjRLY4kNoNTo_T_Eq0-k4bJwZ01naE7YhvMZ8LtDNBqGvDzpmsHrhXebVD-Xg
+              - heading "Live Coding Deepseek Causal Encoder-Decoder" [level=3] [ref=f3e509]
+              - generic [ref=f3e515]:
+                - generic [ref=f3e516]: YouTube · Neural Breakdown with AVB
+                - generic [ref=f3e518]: 3.1K+ views · 3 weeks ago
+            - button "About this result" [ref=f3e524] [cursor=pointer]
+          - generic [ref=f3e529]:
+            - button "Live Coding Deepseek Causal Encoder-Decoder by Neural Breakdown with AVB on YouTube. Play on Google. 2:21:15" [ref=f3e530] [cursor=pointer]:
+              - generic [ref=f3e531]: 2:21:15
+            - generic [ref=f3e547]: Go to channel Neural Breakdown with AVB · ML STREAM! | Mechanistic Interpretability | Superposition in Toy Neural Nets. Neural Breakdown with ...
+        - generic [ref=f3e552]:
+          - generic [ref=f3e555]:
+            - link "Summary of Neural Breakdown with AVB Videos Glasp https://glasp.co › youtube › channel" [ref=f3e557] [cursor=pointer]:
+              - /url: /goto?url=CAEScQHrOzAVj9ZvO0wZOVYwAcn7u_aV-IkDVBMIbpw6ifVQuPqWySY3D12Xq5GWl4DwClJOKpK5pH9H4YuFXJ8PO4xPJoMr4wJtOsn6gzkcSw3cugAS1nYlXcxg7-5RUfjc19KxZdcZB2_hLVe05BHq_bSh
+              - heading "Summary of Neural Breakdown with AVB Videos" [level=3] [ref=f3e558]
+              - generic [ref=f3e564]:
+                - generic [ref=f3e565]: Glasp
+                - generic [ref=f3e567]: https://glasp.co › youtube › channel
+            - button "About this result" [ref=f3e573] [cursor=pointer]
+          - generic [ref=f3e579]:
+            - generic [ref=f3e580]:
+              - text: Summaries of
+              - emphasis [ref=f3e581]: Neural Breakdown
+              - text: with
+              - emphasis [ref=f3e582]: AVB
+              - text: "Videos · Visualizing the Latent Space: This video will change how you imagine"
+              - emphasis [ref=f3e583]: neural
+              - text: nets! · So you think you know Text ...
+            - link "Read more" [ref=f3e584] [cursor=pointer]:
+              - /url: /goto?url=CAESlgIB6zswFbK-TIAzjIu_zLhc5GUUrkkzQqBrAPYFSysQsTnaNSs07_ZJczDZc1-HfGO8WcniwQOLd6h1YG7hdddfeiEjTY1njgULBkjHLj0A9Jv6UVJEZ6HGiihIEbFKWxa6QywX-T-uQWpR7G3YDMFUY72k3JeEguvNpJ8OOkVZnhY4PNNqH5AQ_93JU0V5f8NolKZ9Yqjf0fPkd7b0-YVmpmH6iIjsXRlrq6ODlH5r6-w2kDmgIQuMaDUeIx0qX1nc7P6rzJQjKL0OLoQJ1SC_Wo9GtiXx8eX4HUMHH2g2DgYQXhw-bGRj2b5IgA-70JxLzn0JwtS9R7kLPUz-olCJ0k1q0EsiexFyOvh580ErfzvWzW7JoQ
+      - generic [ref=f3e586]:
+        - generic [ref=f3e591]:
+          - heading "People also search for" [level=2] [ref=f3e593]
+          - generic [ref=f3e595]:
+            - generic [ref=f3e596]:
+              - link "Patreon neural breakdown with avb" [ref=f3e600] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Patreon+neural+breakdown+with+avb&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgoEAE
+              - link "Neural avb" [ref=f3e614] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Neural+avb&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgzEAE
+              - link "DSPy youtube" [ref=f3e628] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=DSPy+youtube&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgsEAE
+              - link "Gabriel mongaras youtube" [ref=f3e642] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Gabriel+mongaras+youtube&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgwEAE
+            - generic [ref=f3e653]:
+              - link "Recursive Language Models youtube" [ref=f3e657] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Recursive+Language+Models+youtube&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgyEAE
+              - link "GRPO tutorial" [ref=f3e671] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=GRPO+tutorial&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgvEAE
+              - link "Serrano Academy youtube" [ref=f3e685] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Serrano+Academy+youtube&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgrEAE
+              - link "Lm i I m AVB" [ref=f3e699] [cursor=pointer]:
+                - /url: /search?sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&q=Lm+i+I+m+AVB&sa=X&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ1QJ6BAgpEAE
+        - navigation [ref=f3e710]:
+          - heading "Page navigation" [level=1] [ref=f3e711]
+          - text: "1"
+          - link "Page 2" [ref=f3e714] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=10&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAE
+            - text: "2"
+          - link "Page 3" [ref=f3e716] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=20&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAG
+            - text: "3"
+          - link "Page 4" [ref=f3e718] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=30&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAI
+            - text: "4"
+          - link "Page 5" [ref=f3e720] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=40&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAK
+            - text: "5"
+          - link "Page 6" [ref=f3e722] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=50&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAM
+            - text: "6"
+          - link "Page 7" [ref=f3e724] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=60&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAO
+            - text: "7"
+          - link "Page 8" [ref=f3e726] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=70&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAQ
+            - text: "8"
+          - link "Page 9" [ref=f3e728] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=80&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAS
+            - text: "9"
+          - link "Page 10" [ref=f3e730] [cursor=pointer]:
+            - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=90&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8tMDegQIIBAU
+            - text: "10"
+          - heading [level=2] [ref=f3e732]:
+            - link "Next" [ref=f3e733] [cursor=pointer]:
+              - /url: /search?q=youtube+nural+breakdown+avb+channel&sca_esv=ad2f53e9788d7fab&sxsrf=APpeQnuGl5Z9MdnDxJH7v4v-VfM1kaFY1Q:1791486287903&ei=T-nHao3hNt-mhvcP4I6lsA8&start=10&sa=N&sstk=AS6-VmIiw96_J5Xo2HGCz4Ug_GRj2XXPh0t7PHx_NX0VKp_VBeWOldlpqR-gO7K0Rd5SCL5YJzNBziiXZDw9ILxOZbkKS_1c3gwzjw&ved=2ahUKEwjNxL2-jquXAxVfk-EIHWBHCfYQ8NMDegQIIBAW
+      - navigation
+    - contentinfo [ref=f3e736]:
+      - heading "Footer links" [level=1] [ref=f3e737]
+      - generic [ref=f3e741]:
+        - generic [ref=f3e743]:
+          - text: India
+          - generic [ref=f3e745]:
+            - button "421501, Ambernath, Maharashtra - From your IP address" [ref=f3e747] [cursor=pointer]:
+              - generic [ref=f3e748]: 421501, Ambernath, Maharashtra
+              - generic [ref=f3e750]:
+                - text: "-"
+                - generic [ref=f3e751]: From your IP address
+            - text: "-"
+            - button "Update location" [ref=f3e753] [cursor=pointer]
+        - generic [ref=f3e756]:
+          - link "Help" [ref=f3e757] [cursor=pointer]:
+            - /url: https://support.google.com/websearch/?p=ws_results_help&hl=en-IN&fg=1
+          - button "Send feedback" [ref=f3e759] [cursor=pointer]
+          - link "Privacy" [ref=f3e761] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy?hl=en-IN&fg=1
+          - link "Terms" [ref=f3e762] [cursor=pointer]:
+            - /url: https://policies.google.com/terms?hl=en-IN&fg=1

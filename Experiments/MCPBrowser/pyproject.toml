@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unified-computer-agent"
+version = "0.1.0"
+description = "Production-ready Desktop + Browser Automation Agent with LangGraph, MCP, Playwright, and dynamic configuration"
+requires-python = ">=3.11"
+authors = [{name = "Your Team"}]
+license = {text = "MIT"}
+
+dependencies = [
+    "google-genai>=1.20.0",
+    "langgraph>=0.1.0",
+    "langchain-core>=0.1.0",
+    "mcp>=1.9.0",
+    "fastmcp>=2.0.0",
+    "python-dotenv>=1.0.1",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "pyyaml>=6.0",
+    "redis>=5.0.0",
+    "sqlalchemy>=2.0.0",
+    "alembic>=1.12.0",
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "httpx>=0.25.0",
+    "tenacity>=8.2.0",
+    "structlog>=24.1.0",
+    "python-json-logger>=2.0.0",
+    "opentelemetry-api>=1.20.0",
+    "opentelemetry-sdk>=1.20.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+]
+mem0 = ["mem0ai>=0.0.1"]
+
+[project.scripts]
+computer-agent = "computer_agent.main:main"
+
+[tool.black]
+line-length = 120
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: auth-server
+
+  datasource:
+    # Supabase Connection Pooler (Port 6543 Transaction Mode requires prepareThreshold=0 & no server-side prepared statements)
+    url: ${DB_URL:jdbc:postgresql://aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0&preparedStatementCacheQueries=0}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USER:postgres.evpbiehpdhmxhewgfetw}
+    password: ${DB_PASS:KunaIdolzie379}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 20000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: false
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Verify cryptographically signed tokens from Supabase Auth
+          jwk-set-uri: ${SUPABASE_JWKS_URI:https://evpbiehpdhmxhewgfetw.supabase.co/auth/v1/.well-known/jwks.json}
+
+app:
+  trial-days: 7
+  # Secret shared with LicenseClient for internal /validate calls
+  internal-api-key: ${INTERNAL_API_KEY:super-secret-internal-key-change-me}
+  supabase-url: ${SUPABASE_URL:https://evpbiehpdhmxhewgfetw.supabase.co}
+  supabase-anon-key: ${SUPABASE_ANON_KEY:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cGJpZWhwZGhteGhld2dmZXR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyMTAzNTQsImV4cCI6MjEwNzc4NjM1NH0.0C80OzBpT3nbvhQ6FsXDZCHgXikF86xwr2M-bKipGrk}
+  cors:
+    allowed-origins:
+      - "*"   # Lock this down to your frontend domain in production

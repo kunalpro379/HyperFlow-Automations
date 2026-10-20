@@ -1,0 +1,15 @@
+{
+  "id": "pdf-mcp",
+  "name": "PDF RAG & OCR MCP (jztan/pdf-mcp)",
+  "category": "Documents & RAG",
+  "description": "Agentic RAG with hybrid semantic + keyword search, selective page reads, tables, images, OCR, chart data, and multi-column layouts across PDF documents.",
+  "command": "uvx",
+  "args": [
+    "pdf-mcp@latest"
+  ],
+  "env": {},
+  "icon": "FileText",
+  "color": "#e11d48",
+  "enabled": true,
+  "status": "connected"
+}

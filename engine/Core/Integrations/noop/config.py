@@ -1,0 +1,2 @@
+"""NoOp Config"""
+CONFIG={}

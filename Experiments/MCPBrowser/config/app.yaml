@@ -1,0 +1,135 @@
+app:
+  name: "Unified Computer Agent"
+  version: "0.1.0"
+  environment: "development"  # development, staging, production
+  debug: true
+  log_level: "INFO"
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 1
+  reload: false
+  title: "Computer Agent API"
+  description: "Desktop and Browser Automation Agent"
+  version: "0.1.0"
+
+agent:
+  # Task execution settings
+  task_timeout_seconds: 300
+  max_retries: 3
+  retry_backoff_seconds: 2
+  
+  # Planning and verification
+  enable_verification: true
+  verification_timeout_seconds: 60
+  
+  # Session management
+  session_ttl_seconds: 3600
+  max_concurrent_sessions: 10
+  
+  # Recovery and checkpointing
+  enable_checkpointing: true
+  checkpoint_interval: 5  # Number of actions before checkpoint
+  enable_recovery: true
+
+llm:
+  provider: "groq"  # groq (ACTIVE PRIMARY), openrouter, nvidia, gemini, openai_compatible
+  # Groq configuration (ACTIVE PRIMARY - Ultra-fast <1s latency)
+  groq_api_key: ""
+  groq_model: "openai/gpt-oss-20b"
+  model: "openai/gpt-oss-20b"
+  temperature: 0.2
+  max_tokens: 2048
+  
+  # OpenRouter configuration (kept intact as backup)
+  openrouter_api_key: ""
+  openrouter_base_url: "https://openrouter.ai/api/v1"
+  openrouter_model: "nvidia/nemotron-3.5-lightning:free"
+  
+  # NVIDIA configuration (kept intact)
+  nvidia_api_key: ""
+  nvidia_base_url: "https://integrate.api.nvidia.com/v1"
+  nvidia_model: "meta/llama-3.2-11b-vision-instruct"
+  
+  # Gemini configuration (kept intact)
+  gemini_api_key: ""
+  gemini_model: "gemini-2.5-flash"
+  
+  # Fallback provider
+  fallback_provider: "openrouter"
+
+database:
+  type: "sqlite"  # sqlite, postgresql, sqlserver
+  # SQLite settings
+  url: "sqlite:///./data/agent.db"
+  # PostgreSQL: "postgresql://user:password@localhost/dbname"
+  # SQL Server: "mssql+pyodbc://user:password@localhost/dbname?driver=ODBC+Driver+17+for+SQL+Server"
+  echo: false
+  pool_size: 5
+  max_overflow: 10
+
+redis:
+  enabled: true
+  host: "localhost"
+  port: 6379
+  db: 0
+  password: null
+  socket_timeout: 5
+  socket_connect_timeout: 5
+  retry_on_timeout: true
+  health_check_interval: 30
+
+memory:
+  short_term_type: "redis"
+  short_term_ttl_seconds: 3600
+  long_term_type: "mem0"
+  long_term_enabled: false
+  mem0_api_key: ""
+  mem0_user_id: "default_user"
+
+security:
+  # Authentication
+  enable_auth: false
+  jwt_secret: "${JWT_SECRET}"
+  jwt_algorithm: "HS256"
+  
+  # Authorization policies
+  enable_approval_gates: true
+  require_approval_for_actions: ["file.delete", "file.write", "system.command"]
+  
+  # Sensitive data redaction
+  redact_sensitive_data: true
+  sensitive_patterns:
+    - "password"
+    - "token"
+    - "secret"
+    - "api_key"
+    - "bearer"
+
+observability:
+  tracing_enabled: false
+  tracing_provider: "jaeger"
+  metrics_enabled: true
+  metrics_export_interval: 60
+  audit_logging_enabled: true
+  audit_logging_file: "./logs/audit.log"
+  audit_logging_retention_days: 30
+
+browser:
+  # Browser profile persistence
+  profile_dir: "./data/browser_profiles"
+  cache_enabled: true
+  
+  # Chrome-specific
+  headless: false
+  slow_mo: 0
+  
+  # Timeout defaults
+  navigation_timeout_ms: 30000
+  action_timeout_ms: 10000
+
+desktop:
+  # Desktop automation settings
+  screenshot_dir: "./data/screenshots"
+  enable_recording: false
