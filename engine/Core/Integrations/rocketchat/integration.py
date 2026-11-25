@@ -19,7 +19,7 @@ class Integration(IntegrationBase):
         try:
             h={'X-Auth-Token':self.auth_token,'X-User-Id':self.user_id,'Content-Type':'application/json'}
             if action=='send_message':
-                r=requests.post(f'{self.url}/api/v1/chat.postMessage',json={'channel':params.get('channel',''),'text':params.get('text',''}},headers=h,timeout=self.timeout)
+                r=requests.post(f'{self.url}/api/v1/chat.postMessage',json={'channel':params.get('channel',''),'text':params.get('text','')},headers=h,timeout=self.timeout)
                 return r.json()
             elif action=='get_channels':
                 r=requests.get(f'{self.url}/api/v1/channels.list',headers=h,timeout=self.timeout)

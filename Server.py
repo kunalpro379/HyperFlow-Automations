@@ -78,7 +78,7 @@ def find_java_exe():
 
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    auth_dir = os.path.join(base_dir, "AccessControlService", "AuthServer")
+    auth_dir = os.path.join(base_dir, "server", "AuthServer")
     auth_jar = os.path.join(auth_dir, "target", "auth-server-1.0.0.jar")
     java_exe = find_java_exe()
 

@@ -1,9 +1,61 @@
 [
   {
+    "id": "1795497244224",
+    "name": "TEST",
+    "directory": "Test",
+    "folderPath": "C:\\Users\\admin\\Downloads\\23-11-2026Projects\\Hyperflow\\services\\Projects\\TEST",
+    "createdAt": "2026-11-24T05:14:04.224Z",
+    "userId": "guest-local-user",
+    "workflows": [],
+    "code": [
+      {
+        "name": "automation/"
+      },
+      {
+        "name": "automation/browser/"
+      },
+      {
+        "name": "automation/browser/playwright_steps.py"
+      },
+      {
+        "name": "automation/config.py"
+      },
+      {
+        "name": "automation/main.py"
+      },
+      {
+        "name": "automation/workflow_execution.py"
+      },
+      {
+        "name": "automation/workflow_graph.json"
+      },
+      {
+        "name": "main.py"
+      },
+      {
+        "name": "utils/"
+      }
+    ]
+  },
+  {
+    "id": "1795380054321",
+    "name": "dfgdgf",
+    "directory": "ddgfdf",
+    "folderPath": "F:\\Hyperflow\\services\\Projects\\dfgdgf",
+    "createdAt": "2026-11-22T20:40:54.321Z",
+    "userId": "dev-bypass-user-id",
+    "workflows": [],
+    "code": [
+      {
+        "name": "main.py"
+      }
+    ]
+  },
+  {
     "id": "1792355073798",
-    "name": "devin",
-    "directory": "UnlimitedDevin",
-    "folderPath": "C:\\Users\\kunal\\Downloads\\Hyperflow\\WorkflowEngine\\Projects\\devin",
+    "name": "HYPERFLOW",
+    "directory": "UnlimitedHYPERFLOW",
+    "folderPath": "C:\\Users\\kunal\\Downloads\\Hyperflow\\WorkflowEngine\\Projects\\HYPERFLOW",
     "createdAt": "2026-10-18T20:24:33.798Z",
     "userId": "578ab969-9f7d-4777-8de3-72fc59e77ce6",
     "workflows": [],
@@ -28,9 +80,9 @@
   },
   {
     "id": "1792239569251",
-    "name": "Devin",
-    "directory": "Devin",
-    "folderPath": "C:\\IDOLIZE_BUSINESS_SOLUTIONS\\AgenticAI\\WorkflowEngine\\Projects\\Devin",
+    "name": "HYPERFLOW",
+    "directory": "HYPERFLOW",
+    "folderPath": "C:\\IDOLIZE_BUSINESS_SOLUTIONS\\AgenticAI\\WorkflowEngine\\Projects\\HYPERFLOW",
     "createdAt": "2026-10-17T12:19:29.251Z",
     "userId": "ebb3a405-d3fe-4c4c-b09c-47e6d9220bc7",
     "workflows": [],
@@ -38,9 +90,9 @@
   },
   {
     "id": "1792237911330",
-    "name": "Devin",
-    "directory": "Devin",
-    "folderPath": "C:\\IDOLIZE_BUSINESS_SOLUTIONS\\AgenticAI\\WorkflowEngine\\Projects\\Devin",
+    "name": "HYPERFLOW",
+    "directory": "HYPERFLOW",
+    "folderPath": "C:\\IDOLIZE_BUSINESS_SOLUTIONS\\AgenticAI\\WorkflowEngine\\Projects\\HYPERFLOW",
     "createdAt": "2026-10-17T11:51:51.330Z",
     "userId": "0383345e-d5db-47c4-bd05-bd6e77795f22",
     "workflows": [],

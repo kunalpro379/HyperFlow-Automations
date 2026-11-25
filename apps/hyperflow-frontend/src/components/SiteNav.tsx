@@ -18,7 +18,7 @@ export function SiteNav() {
         </Link>
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
           <a href="/#features" className="transition-colors hover:text-foreground">Features</a>
-          <a href="/#pricing" className="transition-colors hover:text-foreground">Pricing</a>
+          <a href="/#bypass" className="transition-colors hover:text-foreground">Development Access</a>
           <a href="/#contact" className="transition-colors hover:text-foreground">Contact</a>
           <Link to="/docs" className="transition-colors hover:text-foreground">Documentation</Link>
           <a 

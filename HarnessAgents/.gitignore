@@ -1,0 +1,6 @@
+.env
+.harness/
+__pycache__/
+*.pyc
+nul
+.agents/.harness/

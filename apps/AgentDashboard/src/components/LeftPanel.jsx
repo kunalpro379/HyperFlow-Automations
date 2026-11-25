@@ -240,9 +240,17 @@ const LeftPanel = (props) => {
     display: 'flex', alignItems: 'center', gap: '4px'
   };
 
+  if (activeTab === 'actions') {
+    return (
+      <div style={{ width: `${effectiveWidth}px`, height: '100%', transition: 'width 0.2s', position: 'relative' }}>
+        <PremiumSidebar width={effectiveWidth} onAddNode={onAddNode} />
+      </div>
+    );
+  }
+
   if (activeTab === 'tools') {
     return (
-      <div style={{ width: `${effectiveWidth}px`, transition: 'width 0.2s', position: 'relative' }}>
+      <div style={{ width: `${effectiveWidth}px`, height: '100%', transition: 'width 0.2s', position: 'relative' }}>
         <Sidebar nodes={nodes} edges={edges} onLoadTemplate={onLoadTemplate} templates={templates} workflows={workflows} width={effectiveWidth} onAddNode={onAddNode} />
       </div>
     );

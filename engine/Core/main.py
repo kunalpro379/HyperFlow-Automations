@@ -7,6 +7,13 @@ import os
 # Add the current directory to sys.path so we can import actions
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+# Tolerate Unicode output on Windows consoles (cp1252/charmap)
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 from actions.LLM.main import LLMActionRegistry
 from actions.WebScraping.main import WebScrapingActionRegistry
 from actions.CodeExecution.main import CodeExecutionActionRegistry
@@ -14,6 +21,7 @@ from actions.Tools.main import ToolsActionRegistry
 from actions.LangChain.main import LangChainActionRegistry
 from actions.LangGraph.main import LangGraphActionRegistry
 from actions.BrowserAutomation.main import BrowserAutomationActionRegistry, BROWSER_NODE_TYPES
+from actions.AgenticBrowser.main import AgenticBrowserActionRegistry, AGENTIC_NODE_TYPES
 from actions.WindowsAutomation.main import WindowsAutomationActionRegistry, WINDOWS_NODE_TYPES
 from actions.excel.main import ExcelActionRegistry
 from actions.Display.executor import execute as display_execute
@@ -22,6 +30,17 @@ from actions.SQL.main import SQLActionRegistry
 from MCPs.registry import mcp_registry
 
 app = FastAPI(title="Automation Backend", version="2.0")
+
+# ─── Mount Harness ConnectorService Router ───────────────────────────────────
+try:
+    root_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    if root_path not in sys.path:
+        sys.path.insert(0, root_path)
+    from services.ConnectorService.server import router as harness_router
+    app.include_router(harness_router)
+    print("[OK] Harness ConnectorService router mounted at /harness.")
+except Exception as _e:
+    print(f"Notice: Harness ConnectorService router skipped: {_e}")
 
 # ─── CORS — allow Node server (3000) and Dashboard (5173/5174) ───────────────
 app.add_middleware(
@@ -88,11 +107,24 @@ def execute_action(node_data: dict):
             return {"success": True, "output": result.get("output", "Success")}
         except Exception as e: return {"success": False, "error": str(e)}
 
+    elif node_type in AGENTIC_NODE_TYPES:
+        try:
+            result = AgenticBrowserActionRegistry.execute_action(node_data)
+            if "error" in result and not result.get("success", True):
+                return {"success": False, "error": result["error"]}
+            return {"success": True, "output": result.get("output", result)}
+        except Exception as e: return {"success": False, "error": str(e)}
+
     elif node_type in BROWSER_NODE_TYPES:
         try:
             result = BrowserAutomationActionRegistry.execute_action(node_data)
             if "error" in result: return {"success": False, "error": result["error"]}
-            return {"success": True, "output": result.get("output", "Success")}
+            return {
+                "success": True,
+                "output": result.get("output", "Success"),
+                "code_snippet": result.get("code_snippet"),
+                "session_script": result.get("session_script")
+            }
         except Exception as e: return {"success": False, "error": str(e)}
 
     elif node_type in ["langgraph_tool", "langgraph_router", "human", "subagent", "state_manager", "send_map", "checkpoint"]:
@@ -163,6 +195,33 @@ def execute_action(node_data: dict):
 @app.get("/health")
 def health():
     return {"status": "ok", "message": "Automation Backend is running"}
+
+# ─── Browser Automation & CodeGen Endpoints ───────────────────────────────────
+
+@app.get("/browser/actions")
+def get_browser_actions():
+    """Returns structured catalog of all available browser automation actions."""
+    return {"success": True, "categories": BrowserAutomationActionRegistry.get_actions_catalog()}
+
+@app.post("/browser/codegen")
+def generate_browser_code(payload: dict):
+    """Generates Playwright automation code for provided workflow steps."""
+    steps = payload.get("steps", [])
+    is_async = payload.get("isAsync", True)
+    script = BrowserAutomationActionRegistry.generate_playwright_script(steps, is_async=is_async)
+    return {"success": True, "script": script}
+
+@app.get("/browser/session/{session_id}/script")
+def get_session_script(session_id: str):
+    """Retrieves the live recorded Playwright script for an active session."""
+    script = BrowserAutomationActionRegistry.get_session_script(session_id)
+    return {"success": True, "session_id": session_id, "script": script}
+
+@app.post("/browser/selector/optimize")
+def optimize_browser_selector(payload: dict):
+    """Generates scored multi-attribute candidate selectors and the top optimal selector."""
+    result = BrowserAutomationActionRegistry.optimize_selector(payload)
+    return {"success": True, **result}
 
 # ─── MCP Protocol Endpoints ───────────────────────────────────────────────────
 

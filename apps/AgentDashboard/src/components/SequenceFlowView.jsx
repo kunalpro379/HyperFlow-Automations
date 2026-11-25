@@ -43,6 +43,7 @@ import {
   ExternalLink as SubflowLink
 } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import { generateAutomationCodebase } from '../lib/automationCodebaseGenerator';
 
 // Category color palettes and icons mapping
 const CATEGORY_MAP = {
@@ -291,13 +292,19 @@ export default function SequenceFlowView({
   theme = 'dark',
   onDeploy,
   onRun,
-  showToast = () => {}
+  showToast = () => {},
+  currentProject,
+  setCurrentProject
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'mcp', 'llm', 'browser', 'scrape', 'code', 'logic'
   const [viewSubMode, setViewSubMode] = useState('cards'); // 'cards' (Power Automate) or 'code' (Line-by-line script)
   const [codeFormat, setCodeFormat] = useState('python'); // 'python' or 'json'
+  const [selectedCodeFile, setSelectedCodeFile] = useState('automation/browser/playwright_steps.py');
+  const [showFileExplorer, setShowFileExplorer] = useState(true);
+  const [isSyncingCode, setIsSyncingCode] = useState(false);
   const [codeSearchQuery, setCodeSearchQuery] = useState('');
+  const [isCodeSearchOpen, setIsCodeSearchOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [wrapLines, setWrapLines] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
@@ -822,19 +829,39 @@ export default function SequenceFlowView({
     return JSON.stringify({ workflow: 'Personal workspace / workflow', totalSteps: cleanNodes.length, steps: cleanNodes }, null, 2);
   }, [orderedSteps]);
 
-  const activeCodeContent = codeFormat === 'json' ? generatedJson : generatedCode;
+  // Generate full modular automation codebase (automation/ directory)
+  const automationCodebase = useMemo(() => {
+    return generateAutomationCodebase(nodes, edges);
+  }, [nodes, edges]);
+
+  const activeFilePath = automationCodebase[selectedCodeFile] !== undefined
+    ? selectedCodeFile
+    : (Object.keys(automationCodebase)[0] || 'automation/workflow_execution.py');
+
+  const activeCodeContent = automationCodebase[activeFilePath] || (codeFormat === 'json' ? generatedJson : generatedCode);
+
+  const getFileBadgeMeta = (filePath) => {
+    if (filePath.includes('playwright_steps')) return { label: 'PLAYWRIGHT', color: '#38bdf8', icon: Globe };
+    if (filePath.includes('main.py')) return { label: 'RUNNABLE', color: '#10b981', icon: Bot };
+    if (filePath.includes('config.py')) return { label: 'CONFIG', color: '#f59e0b', icon: Sliders };
+    if (filePath.includes('workflow_execution')) return { label: 'HTTP RUNNER', color: '#a855f7', icon: Code2 };
+    if (filePath.includes('workflow_graph.json')) return { label: 'DAG', color: '#ec4899', icon: Layers };
+    if (filePath.includes('excel')) return { label: 'EXCEL', color: '#107c41', icon: FileSpreadsheet };
+    return { label: 'SCRIPT', color: '#64748b', icon: FileCode };
+  };
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(activeCodeContent);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
-    showToast(codeFormat === 'json' ? 'Copied workflow JSON spec to clipboard' : 'Copied Python script to clipboard');
+    const fname = activeFilePath.split('/').pop();
+    showToast(`Copied ${fname} to clipboard`);
   };
 
   const handleDownloadCode = () => {
     try {
-      const isJson = codeFormat === 'json';
-      const filename = isJson ? 'workflow_graph.json' : 'workflow_execution.py';
+      const filename = activeFilePath.split('/').pop() || 'automation_script.py';
+      const isJson = filename.endsWith('.json');
       const mime = isJson ? 'application/json;charset=utf-8' : 'text/x-python;charset=utf-8';
       const blob = new Blob([activeCodeContent], { type: mime });
       const url = URL.createObjectURL(blob);
@@ -851,6 +878,34 @@ export default function SequenceFlowView({
     }
   };
 
+  const handleSyncToCodeStudio = async () => {
+    setIsSyncingCode(true);
+    try {
+      const filesToSync = automationCodebase;
+      const projectId = currentProject?.id || 'default';
+      await fetch('http://localhost:3000/api/projects/code/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, files: filesToSync })
+      });
+      if (setCurrentProject && currentProject) {
+        const existing = currentProject.code || [];
+        const map = {};
+        existing.forEach(f => { map[f.name] = f.content; });
+        Object.entries(filesToSync).forEach(([name, content]) => {
+          map[name] = content;
+        });
+        const updated = Object.entries(map).map(([name, content]) => ({ name, content }));
+        setCurrentProject({ ...currentProject, code: updated });
+      }
+      showToast('✓ Synced modular automation/ to Code Studio!');
+    } catch {
+      showToast('Failed to sync to Code Studio');
+    } finally {
+      setIsSyncingCode(false);
+    }
+  };
+
   return (
     <div
       className="sequence-view-container"
@@ -864,23 +919,23 @@ export default function SequenceFlowView({
         position: 'relative'
       }}
     >
-      {/* ── Sub-header / Sequence Controls Toolbar ────────────────────────── */}
-      <div
-        style={{
-          borderBottom: '1px solid var(--border-color)',
-          background: 'var(--panel-bg)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '8px 24px',
-          gap: '14px',
-          flexWrap: 'wrap',
-          minHeight: '52px',
-          zIndex: 10
-        }}
-      >
-        {/* Left: Search filter (in cards mode) OR Clean Status Badge (in code mode) */}
-        {viewSubMode === 'cards' ? (
+      {/* ── Sub-header / Sequence Controls Toolbar (Shown only in Cards Mode) ── */}
+      {viewSubMode === 'cards' && (
+        <div
+          style={{
+            borderBottom: '1px solid var(--border-color)',
+            background: 'var(--panel-bg)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '8px 20px',
+            gap: '14px',
+            flexWrap: 'nowrap',
+            minHeight: '48px',
+            zIndex: 10
+          }}
+        >
+          {/* Left: Search filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '220px', maxWidth: '380px' }}>
             <div
               style={{
@@ -889,13 +944,13 @@ export default function SequenceFlowView({
                 gap: '8px',
                 background: 'var(--input-bg)',
                 border: '1px solid var(--border-color)',
-                borderRadius: '6px',
-                padding: '0 10px',
+                borderRadius: '20px',
+                padding: '0 12px',
                 width: '100%',
                 height: '32px'
               }}
             >
-              <Search size={14} color="var(--text-muted)" />
+              <Search size={13} color="var(--text-muted)" />
               <input
                 type="text"
                 placeholder="Search steps by name, type, or parameter..."
@@ -906,7 +961,7 @@ export default function SequenceFlowView({
                   background: 'transparent',
                   outline: 'none',
                   color: 'var(--text-main)',
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   width: '100%'
                 }}
               />
@@ -925,8 +980,8 @@ export default function SequenceFlowView({
                 fontWeight: 600,
                 color: 'var(--text-muted)',
                 background: 'var(--input-bg)',
-                padding: '0 8px',
-                borderRadius: '6px',
+                padding: '0 10px',
+                borderRadius: '20px',
                 border: '1px solid var(--border-color)',
                 whiteSpace: 'nowrap',
                 height: '32px',
@@ -937,106 +992,64 @@ export default function SequenceFlowView({
               {orderedSteps.length} {orderedSteps.length === 1 ? 'Step' : 'Steps'}
             </span>
           </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
+
+          {/* Right: View Sub-mode Switcher (Visual Steps & Code Flow at the end of the row) */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: theme === 'dark' ? 'rgba(0, 0, 0, 0.25)' : '#f1f5f9',
+              border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
+              borderRadius: '20px',
+              padding: '2px',
+              gap: '2px',
+              flexShrink: 0
+            }}
+          >
+            <button
+              onClick={() => setViewSubMode('cards')}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '7px',
-                padding: '0 11px',
-                background: 'var(--input-bg)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '6px',
-                height: '32px'
-              }}
-            >
-              <span style={{ display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px rgba(16, 185, 129, 0.6)' }} />
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>Pipeline Code Generator</span>
-            </div>
-            <span
-              style={{
+                gap: '6px',
+                padding: '4px 14px',
+                borderRadius: '20px',
+                border: 'none',
                 fontSize: '11.5px',
                 fontWeight: 600,
-                color: 'var(--text-muted)',
-                background: 'var(--input-bg)',
-                padding: '4px 9px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                whiteSpace: 'nowrap'
+                cursor: 'pointer',
+                background: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff',
+                color: 'var(--text-main)',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
               }}
             >
-              {orderedSteps.length} {orderedSteps.length === 1 ? 'Step' : 'Steps'} in Pipeline
-            </span>
+              <Layers size={13} color="currentColor" />
+              <span>Visual Steps</span>
+            </button>
+            <button
+              onClick={() => setViewSubMode('code')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 14px',
+                borderRadius: '20px',
+                border: 'none',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
+            >
+              <FileCode size={13} color="currentColor" />
+              <span>Code Flow</span>
+            </button>
           </div>
-        )}
-
-        {/* Center: View Sub-mode Switcher (Visual vs Script Code) */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: theme === 'dark' ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.04)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '6px',
-            padding: '3px',
-            gap: '3px',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-            flexShrink: 0
-          }}
-        >
-          <button
-            onClick={() => setViewSubMode('cards')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 12px',
-              borderRadius: '4px',
-              border: viewSubMode === 'cards' ? '1px solid var(--border-color)' : '1px solid transparent',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: viewSubMode === 'cards' 
-                ? (theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff')
-                : 'transparent',
-              color: viewSubMode === 'cards' ? 'var(--text-main)' : 'var(--text-muted)',
-              boxShadow: viewSubMode === 'cards' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-              transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}
-          >
-            <Layers size={13} color="currentColor" />
-            <span>Visual Steps</span>
-          </button>
-          <button
-            onClick={() => setViewSubMode('code')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 12px',
-              borderRadius: '4px',
-              border: viewSubMode === 'code' ? '1px solid var(--border-color)' : '1px solid transparent',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: viewSubMode === 'code' 
-                ? (theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff')
-                : 'transparent',
-              color: viewSubMode === 'code' ? 'var(--text-main)' : 'var(--text-muted)',
-              boxShadow: viewSubMode === 'code' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-              transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}
-          >
-            <FileCode size={13} color="currentColor" />
-            <span>Code Flow</span>
-          </button>
         </div>
-
-        {/* Right: step count badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        </div>
-      </div>
+      )}
 
       {/* ── Main Content Area ──────────────────────────────────────────────── */}
       {viewSubMode === 'code' ? (
@@ -1052,225 +1065,493 @@ export default function SequenceFlowView({
             background: theme === 'dark' ? '#080c14' : '#ffffff'
           }}
         >
-          {/* IDE Window Titlebar - Edge to Edge Flush */}
+          {/* IDE Window Titlebar - Edge to Edge Single Row with File Tabs on Left & Switcher at the End */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '8px 18px',
+              padding: '6px 14px',
               background: theme === 'dark' ? '#06090f' : '#f8fafc',
               borderBottom: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
-              gap: '12px',
-              flexWrap: 'wrap',
-              flexShrink: 0
+              gap: '10px',
+              flexWrap: 'nowrap',
+              overflowX: 'auto',
+              flexShrink: 0,
+              scrollbarWidth: 'none'
             }}
           >
-            {/* File Tabs */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {/* Left: Explorer toggle & Modular File Tabs */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}>
               <button
-                onClick={() => setCodeFormat('python')}
+                onClick={() => setShowFileExplorer(prev => !prev)}
+                title={showFileExplorer ? "Hide Codebase Explorer" : "Show Codebase Explorer"}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '7px',
-                  padding: '5px 12px',
-                  background: codeFormat === 'python'
-                    ? (theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff')
-                    : 'transparent',
-                  border: `1px solid ${codeFormat === 'python' ? 'var(--border-color)' : 'transparent'}`,
-                  borderRadius: '5px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: codeFormat === 'python' ? 'var(--text-main)' : 'var(--text-muted)',
+                  gap: '4px',
+                  padding: '4px 9px',
+                  borderRadius: '16px',
+                  border: `1px solid ${showFileExplorer ? (theme === 'dark' ? 'rgba(56,189,248,0.4)' : '#38bdf8') : (theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)')}`,
+                  background: showFileExplorer ? (theme === 'dark' ? 'rgba(56,189,248,0.12)' : '#f0f9ff') : 'transparent',
+                  color: showFileExplorer ? '#0284c7' : 'var(--text-muted)',
                   cursor: 'pointer',
-                  boxShadow: codeFormat === 'python' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                  transition: 'all 0.15s'
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  flexShrink: 0
                 }}
               >
-                <Code2 size={13} color="currentColor" />
-                <span>workflow_execution.py</span>
-                <span style={{ fontSize: '9px', background: 'var(--input-bg)', color: 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '1px 5px', borderRadius: '3px', fontWeight: 700 }}>
-                  RUNNABLE
-                </span>
+                <FolderOpen size={12} />
+                <span>Tree</span>
               </button>
 
-              <button
-                onClick={() => setCodeFormat('json')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  padding: '5px 12px',
-                  background: codeFormat === 'json'
-                    ? (theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff')
-                    : 'transparent',
-                  border: `1px solid ${codeFormat === 'json' ? 'var(--border-color)' : 'transparent'}`,
-                  borderRadius: '5px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: codeFormat === 'json' ? 'var(--text-main)' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                  boxShadow: codeFormat === 'json' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                  transition: 'all 0.15s'
-                }}
-              >
-                <Layers size={13} color="currentColor" />
-                <span>workflow_graph.json</span>
-                <span style={{ fontSize: '9px', background: 'var(--input-bg)', color: 'var(--text-muted)', border: '1px solid var(--border-color)', padding: '1px 5px', borderRadius: '3px', fontWeight: 700 }}>
-                  DAG
-                </span>
-              </button>
-            </div>
-
-            {/* Action Toolbar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {/* Search within script */}
               <div
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  background: theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'var(--panel-bg)',
-                  border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.1)' : 'var(--border-color)'}`,
-                  borderRadius: '5px',
-                  padding: '4px 9px'
+                  background: theme === 'dark' ? 'rgba(0, 0, 0, 0.25)' : '#f1f5f9',
+                  border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
+                  borderRadius: '20px',
+                  padding: '2px',
+                  gap: '2px',
+                  flexShrink: 0
                 }}
               >
-                <Search size={12} color="var(--text-muted)" />
-                <input
-                  type="text"
-                  placeholder="Find in script..."
-                  value={codeSearchQuery}
-                  onChange={e => setCodeSearchQuery(e.target.value)}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    outline: 'none',
-                    color: 'var(--text-main)',
-                    fontSize: '11.5px',
-                    width: '100px'
-                  }}
-                />
-                {codeSearchQuery && (
-                  <button
-                    onClick={() => setCodeSearchQuery('')}
-                    style={{ border: 'none', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '11px', padding: 0 }}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+                {Object.keys(automationCodebase).map(filePath => {
+                  const meta = getFileBadgeMeta(filePath);
+                  const IconComponent = meta.icon;
+                  const basename = filePath.split('/').pop();
+                  const isSelected = activeFilePath === filePath;
 
-              {/* Line Numbers Toggle */}
+                  return (
+                    <button
+                      key={filePath}
+                      onClick={() => {
+                        setSelectedCodeFile(filePath);
+                        setCodeFormat(filePath.endsWith('.json') ? 'json' : 'python');
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '4px 10px',
+                        background: isSelected
+                          ? (theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff')
+                          : 'transparent',
+                        border: 'none',
+                        borderRadius: '20px',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
+                        cursor: 'pointer',
+                        boxShadow: isSelected ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                        transition: 'all 0.15s ease',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      <IconComponent size={12} color={isSelected ? meta.color : 'currentColor'} />
+                      <span>{basename}</span>
+                      <span
+                        style={{
+                          fontSize: '8.5px',
+                          background: isSelected ? 'rgba(56,189,248,0.15)' : 'var(--input-bg)',
+                          color: isSelected ? meta.color : 'var(--text-muted)',
+                          border: `1px solid ${isSelected ? meta.color + '40' : 'var(--border-color)'}`,
+                          padding: '0 5px',
+                          borderRadius: '10px',
+                          fontWeight: 700
+                        }}
+                      >
+                        {meta.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right: Sync to Code Studio + Copy + Download + Search + Switcher */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
               <button
-                onClick={() => setShowLineNumbers(!showLineNumbers)}
-                title="Toggle Line Numbers"
+                onClick={handleSyncToCodeStudio}
+                disabled={isSyncingCode}
+                title="Sync automation/ files directly into Code Studio"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
-                  padding: '4px 9px',
-                  background: showLineNumbers ? (theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#ffffff') : 'transparent',
-                  border: `1px solid ${showLineNumbers ? 'var(--border-color)' : 'transparent'}`,
-                  borderRadius: '5px',
-                  fontSize: '11.5px',
-                  fontWeight: 500,
-                  color: showLineNumbers ? 'var(--text-main)' : 'var(--text-muted)',
+                  padding: '4px 10px',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(16,185,129,0.4)',
+                  background: 'rgba(16,185,129,0.12)',
+                  color: '#10b981',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: isSyncingCode ? 'wait' : 'pointer'
+                }}
+              >
+                {isSyncingCode ? <Loader2 size={12} style={{ animation: 'spin 1s infinite' }} /> : <CheckCircle2 size={12} />}
+                <span>Sync to Code Studio</span>
+              </button>
+
+              <button
+                onClick={handleCopyCode}
+                title="Copy current file content"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '4px 8px',
+                  borderRadius: '16px',
+                  border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  fontSize: '11px',
                   cursor: 'pointer'
                 }}
               >
-                <Hash size={13} />
-                <span>Lines</span>
+                {copiedCode ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
+                <span>Copy</span>
               </button>
 
-              {/* Download File */}
               <button
                 onClick={handleDownloadCode}
-                title={`Download ${codeFormat === 'json' ? 'JSON Spec' : 'Python Script'}`}
+                title="Download file"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 12px',
-                  background: 'var(--input-bg)',
-                  border: `1px solid var(--border-color)`,
-                  borderRadius: '5px',
-                  fontSize: '11.5px',
-                  fontWeight: 500,
-                  color: 'var(--text-main)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
+                  padding: '4px 8px',
+                  borderRadius: '16px',
+                  border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  fontSize: '11px',
+                  cursor: 'pointer'
                 }}
               >
-                <Download size={13} />
-                <span>{codeFormat === 'json' ? 'Download .json' : 'Download .py'}</span>
+                <Download size={12} />
               </button>
 
-              {/* Copy Code */}
-              <button
-                onClick={handleCopyCode}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 13px',
-                  background: copiedCode ? 'var(--text-main)' : 'var(--input-bg)',
-                  color: copiedCode ? 'var(--bg-color)' : 'var(--text-main)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '5px',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                  transition: 'all 0.15s'
-                }}
-              >
-                {copiedCode ? <ClipboardCheck size={13} /> : <Copy size={13} />}
-                <span>{copiedCode ? 'Copied!' : 'Copy Code'}</span>
-              </button>
-
-              {/* Run Workflow Pipeline */}
-              {onRun && (
-                <button
-                  onClick={onRun}
-                  disabled={isRunning}
+              {/* Search within script - Sleek Icon Toggle */}
+              {isCodeSearchOpen ? (
+                <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '5px 14px',
-                    background: isRunning ? 'var(--input-bg)' : 'var(--text-main)',
-                    color: isRunning ? 'var(--text-muted)' : 'var(--bg-color)',
-                    border: '1px solid var(--text-main)',
-                    borderRadius: '5px',
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    cursor: isRunning ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                    transition: 'all 0.15s'
+                    background: theme === 'dark' ? 'rgba(255,255,255,0.06)' : 'var(--panel-bg)',
+                    border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'var(--border-color)'}`,
+                    borderRadius: '20px',
+                    padding: '3px 10px',
+                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
                   }}
                 >
-                  {isRunning ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />}
-                  <span>{isRunning ? 'Running...' : 'Run Pipeline'}</span>
+                  <Search size={12} color="var(--text-muted)" />
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Find in code..."
+                    value={codeSearchQuery}
+                    onChange={e => setCodeSearchQuery(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Escape') {
+                        setIsCodeSearchOpen(false);
+                        setCodeSearchQuery('');
+                      }
+                    }}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      outline: 'none',
+                      color: 'var(--text-main)',
+                      fontSize: '11.5px',
+                      width: '120px'
+                    }}
+                  />
+                  {codeSearchQuery ? (
+                    <button
+                      onClick={() => setCodeSearchQuery('')}
+                      style={{ border: 'none', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '11px', padding: 0 }}
+                    >
+                      ✕
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setIsCodeSearchOpen(false)}
+                      style={{ border: 'none', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '11px', padding: 0 }}
+                      title="Close search (Esc)"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={() => setIsCodeSearchOpen(true)}
+                  title="Search in code"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: codeSearchQuery ? (theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)') : 'transparent',
+                    color: codeSearchQuery ? '#10b981' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    transition: 'all 0.16s ease'
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.background = theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
+                    e.currentTarget.style.color = 'var(--text-main)';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = codeSearchQuery ? (theme === 'dark' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)') : 'transparent';
+                    e.currentTarget.style.color = codeSearchQuery ? '#10b981' : 'var(--text-muted)';
+                  }}
+                >
+                  <Search size={13} />
                 </button>
               )}
+
+              {/* Visual Steps & Code Flow Tabbar at the END of the row */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  background: theme === 'dark' ? 'rgba(0, 0, 0, 0.25)' : '#f1f5f9',
+                  border: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'var(--border-color)'}`,
+                  borderRadius: '20px',
+                  padding: '2px',
+                  gap: '2px',
+                  flexShrink: 0
+                }}
+              >
+                <button
+                  onClick={() => setViewSubMode('cards')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 12px',
+                    borderRadius: '20px',
+                    border: 'none',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <Layers size={13} color="currentColor" />
+                  <span>Visual Steps</span>
+                </button>
+                <button
+                  onClick={() => setViewSubMode('code')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 12px',
+                    borderRadius: '20px',
+                    border: 'none',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#ffffff',
+                    color: 'var(--text-main)',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                    transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <FileCode size={13} color="currentColor" />
+                  <span>Code Flow</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* IDE Main Code Body - Directly on Background */}
+          {/* IDE Main Code Body with Tree Navigator on Left & Editor on Right */}
           <div
             style={{
               flex: 1,
               display: 'flex',
-              fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace",
-              fontSize: '12.5px',
-              lineHeight: 1.7,
-              background: theme === 'dark' ? '#080c14' : '#fafafa',
-              overflowY: 'auto',
-              position: 'relative'
+              width: '100%',
+              height: '100%',
+              overflow: 'hidden',
+              background: theme === 'dark' ? '#080c14' : '#fafafa'
             }}
           >
+            {/* Left File Tree Explorer Sidebar */}
+            {showFileExplorer && (
+              <div
+                style={{
+                  width: '210px',
+                  flexShrink: 0,
+                  borderRight: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.07)' : 'var(--border-color)'}`,
+                  background: theme === 'dark' ? '#070b12' : '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  fontSize: '11.5px',
+                  userSelect: 'none'
+                }}
+              >
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                    color: 'var(--text-muted)',
+                    borderBottom: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'var(--border-color)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Folder size={12} color="#f59e0b" />
+                    <span>automation/</span>
+                  </span>
+                  <span style={{ fontSize: '9px', background: 'rgba(56,189,248,0.1)', color: '#0284c7', padding: '1px 5px', borderRadius: '4px' }}>
+                    {Object.keys(automationCodebase).length} files
+                  </span>
+                </div>
+
+                <div style={{ flex: 1, overflowY: 'auto', padding: '6px 4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    {/* browser subfolder */}
+                    <div style={{ padding: '3px 8px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+                      <Folder size={11} color="#38bdf8" />
+                      <span>browser/</span>
+                    </div>
+                    {automationCodebase['automation/browser/playwright_steps.py'] && (
+                      <div
+                        onClick={() => { setSelectedCodeFile('automation/browser/playwright_steps.py'); setCodeFormat('python'); }}
+                        style={{
+                          padding: '4px 10px 4px 22px',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          background: activeFilePath === 'automation/browser/playwright_steps.py' ? (theme === 'dark' ? 'rgba(56,189,248,0.15)' : '#e0f2fe') : 'transparent',
+                          color: activeFilePath === 'automation/browser/playwright_steps.py' ? '#0284c7' : 'var(--text-main)',
+                          fontWeight: activeFilePath === 'automation/browser/playwright_steps.py' ? 600 : 400
+                        }}
+                      >
+                        <Globe size={11} color="#38bdf8" />
+                        <span style={{ fontFamily: 'monospace' }}>playwright_steps.py</span>
+                      </div>
+                    )}
+
+                    {/* excel subfolder if exists */}
+                    {automationCodebase['automation/excel/excel_steps.py'] && (
+                      <>
+                        <div style={{ padding: '3px 8px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, marginTop: '2px' }}>
+                          <Folder size={11} color="#107c41" />
+                          <span>excel/</span>
+                        </div>
+                        <div
+                          onClick={() => { setSelectedCodeFile('automation/excel/excel_steps.py'); setCodeFormat('python'); }}
+                          style={{
+                            padding: '4px 10px 4px 22px',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: activeFilePath === 'automation/excel/excel_steps.py' ? (theme === 'dark' ? 'rgba(16,124,65,0.15)' : '#dcfce7') : 'transparent',
+                            color: activeFilePath === 'automation/excel/excel_steps.py' ? '#107c41' : 'var(--text-main)',
+                            fontWeight: activeFilePath === 'automation/excel/excel_steps.py' ? 600 : 400
+                          }}
+                        >
+                          <FileSpreadsheet size={11} color="#107c41" />
+                          <span style={{ fontFamily: 'monospace' }}>excel_steps.py</span>
+                        </div>
+                      </>
+                    )}
+
+                    {/* root automation files */}
+                    {['automation/main.py', 'automation/config.py', 'automation/workflow_execution.py', 'automation/workflow_graph.json'].map(fp => {
+                      if (!automationCodebase[fp]) return null;
+                      const basename = fp.split('/').pop();
+                      const meta = getFileBadgeMeta(fp);
+                      const Icon = meta.icon;
+                      const isSelected = activeFilePath === fp;
+                      return (
+                        <div
+                          key={fp}
+                          onClick={() => { setSelectedCodeFile(fp); setCodeFormat(fp.endsWith('.json') ? 'json' : 'python'); }}
+                          style={{
+                            padding: '4px 10px 4px 12px',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: isSelected ? (theme === 'dark' ? 'rgba(56,189,248,0.15)' : '#e0f2fe') : 'transparent',
+                            color: isSelected ? '#0284c7' : 'var(--text-main)',
+                            fontWeight: isSelected ? 600 : 400
+                          }}
+                        >
+                          <Icon size={11} color={meta.color} />
+                          <span style={{ fontFamily: 'monospace' }}>{basename}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Explorer bottom note */}
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderTop: `1px solid ${theme === 'dark' ? 'rgba(255,255,255,0.05)' : 'var(--border-color)'}`,
+                    fontSize: '10px',
+                    color: 'var(--text-muted)'
+                  }}
+                >
+                  <button
+                    onClick={handleSyncToCodeStudio}
+                    style={{
+                      width: '100%',
+                      padding: '5px',
+                      background: 'rgba(16,185,129,0.1)',
+                      border: '1px solid rgba(16,185,129,0.3)',
+                      borderRadius: '5px',
+                      color: '#10b981',
+                      fontSize: '10.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <CheckCircle2 size={11} />
+                    <span>Sync Codebase</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Editor Container with Gutter + Code Area */}
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+                fontSize: '12.5px',
+                lineHeight: 1.7,
+                overflowY: 'auto',
+                position: 'relative'
+              }}
+            >
             {/* Line Numbers Gutter */}
             {showLineNumbers && (
               <div
@@ -1336,6 +1617,7 @@ export default function SequenceFlowView({
               })}
             </div>
           </div>
+        </div>
 
           {/* IDE Bottom Status Bar */}
           <div
@@ -1354,15 +1636,13 @@ export default function SequenceFlowView({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px rgba(16, 185, 129, 0.6)' }} />
               <span>
-                {codeFormat === 'python'
-                  ? 'Python 3.10+ · Standard Library (Zero pip dependencies) · Target: http://127.0.0.1:8000/action/execute'
-                  : 'JSON Schema v1.0 · Serialized Directed Acyclic Graph (DAG)'}
+                {codeFormat === 'python' ? 'Python 3.10+' : 'JSON DAG'}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span>{orderedSteps.length} Steps in Pipeline</span>
+              <span>{activeCodeContent.split('\n').length} lines</span>
               <span>·</span>
-              <span>{activeCodeContent.split('\n').length} Lines Generated</span>
+              <span>{orderedSteps.length} {orderedSteps.length === 1 ? 'step' : 'steps'}</span>
               <span>·</span>
               <span>UTF-8</span>
             </div>
@@ -1903,8 +2183,9 @@ export default function SequenceFlowView({
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            backdropFilter: 'blur(3px)',
+            background: 'rgba(0,0,0,0.55)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

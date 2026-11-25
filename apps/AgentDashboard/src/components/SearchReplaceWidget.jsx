@@ -119,28 +119,37 @@ export default function SearchReplaceWidget({ nodes, setNodes, onNodeClick, isTo
     return (
       <button 
         onClick={() => setIsOpen(true)}
+        title="Find & Replace in canvas nodes"
         style={{
           position: isToolbarButton ? 'static' : 'absolute',
           top: isToolbarButton ? undefined : '23px',
           right: isToolbarButton ? undefined : '135px',
           zIndex: 10,
-          background: 'var(--panel-bg)',
-          color: 'var(--text-main)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '6px',
-          padding: '0 10px',
-          height: '32px',
+          background: 'transparent',
+          color: 'var(--text-muted)',
+          border: 'none',
+          borderRadius: '20px',
+          padding: '4px 9px',
+          height: '26px',
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
+          gap: '5px',
           cursor: 'pointer',
-          fontSize: '12px',
+          fontSize: '11.5px',
           fontWeight: 500,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-          transition: 'all 0.15s'
+          transition: 'all 0.15s ease'
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.background = 'rgba(0,0,0,0.05)';
+          e.currentTarget.style.color = 'var(--text-main)';
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.background = 'transparent';
+          e.currentTarget.style.color = 'var(--text-muted)';
         }}
       >
-        <Search size={13} color="var(--brand-primary, #3b82f6)" /> Find / Replace
+        <Search size={12} />
+        <span>Find</span>
       </button>
     );
   }

@@ -55,6 +55,22 @@ export default function CodeEditorTab({ project, onBack, theme, initialActiveFil
     }
   }, [initialActiveFile]);
 
+  const reloadFiles = useCallback(async () => {
+    if (!project?.id) return;
+    try {
+      const res = await fetch('http://localhost:3000/api/projects');
+      const data = await res.json();
+      const updatedProj = (data.projects || []).find(p => p.id === project.id);
+      if (updatedProj?.code) {
+        const codeFiles = {};
+        (updatedProj.code || []).forEach(f => { codeFiles[f.name] = f.content !== undefined ? f.content : ''; });
+        if (Object.keys(codeFiles).length > 0) {
+          setFiles(codeFiles);
+        }
+      }
+    } catch {}
+  }, [project]);
+
   const saveFiles = useCallback(async (updatedFiles) => {
     try {
       await fetch('http://localhost:3000/api/projects/code/save', {
@@ -438,6 +454,15 @@ export default function CodeEditorTab({ project, onBack, theme, initialActiveFil
             {/* Editor Actions Toolbar */}
             <div style={{ display: 'flex', alignItems: 'center', padding: '0 12px', gap: '12px' }}>
               <span style={{ fontSize: '10px', color: textMuted, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Auto-saved</span>
+              <button 
+                onClick={reloadFiles}
+                title="Sync & Reload Python Files from Project"
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: textMuted, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600 }}
+                onMouseEnter={e => e.currentTarget.style.color = textMain}
+                onMouseLeave={e => e.currentTarget.style.color = textMuted}
+              >
+                <RefreshCw size={12} /> Sync Project
+              </button>
               <button 
                 onClick={() => {
                   if (editorRef.current) {

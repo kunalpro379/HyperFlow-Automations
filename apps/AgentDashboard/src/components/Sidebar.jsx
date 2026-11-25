@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, ChevronDown, Plus, X, ArrowUpRight, Play, Clock, Network, UserCheck, Terminal, Globe, Database, Save, MessageSquare, Cpu, MemoryStick, Send, PenTool, Sparkles, FolderSync, Webhook, Link, Code, Settings, Layers, GitBranch, FileText, Scissors, Zap, MousePointer, Type, Camera, Timer, Table, Box, AlignLeft, Repeat, MonitorPlay, RotateCcw, ArrowLeft, ArrowRight, Maximize, Upload, CheckSquare, Target, List, Hash, Eye, Cookie, Wifi, Crosshair, SquareCode, RefreshCw, Pointer, ChevronsDown, Move, XCircle, Filter, CheckCircle, Server, FileSpreadsheet } from 'lucide-react';
+import { Search, ChevronDown, Plus, X, ArrowUpRight, Play, Clock, Network, UserCheck, Terminal, Globe, Database, Save, MessageSquare, Cpu, MemoryStick, Send, PenTool, Sparkles, FolderSync, Webhook, Link, Code, Settings, Layers, GitBranch, FileText, Scissors, Zap, MousePointer, Type, Camera, Timer, Table, Box, AlignLeft, Repeat, MonitorPlay, RotateCcw, ArrowLeft, ArrowRight, Maximize, Upload, CheckSquare, Target, List, Hash, Eye, Cookie, Wifi, Crosshair, SquareCode, RefreshCw, Pointer, ChevronsDown, Move, XCircle, Filter, CheckCircle, Server, FileSpreadsheet, Bot } from 'lucide-react';
 
 const NODE_TYPES = [
   {
@@ -13,53 +13,49 @@ const NODE_TYPES = [
   {
     category: 'LangChain & Models',
     items: [
-      { type: 'chain',             label: 'LLM Chain',          icon: 'Sparkles'    },
-      { type: 'deep_agent',        label: 'Deep Agent',         icon: 'Bot'         },
-      { type: 'managed_deep_agent',label: 'Managed Deep Agent', icon: 'Bot'         },
-      { type: 'structured_output', label: 'Structured Output',  icon: 'AlignLeft'   },
-      { type: 'document',          label: 'Document Loader',    icon: 'FileText'    },
-      { type: 'text_splitter',     label: 'Text Splitter',      icon: 'Scissors'    },
-      { type: 'embeddings',        label: 'Embeddings',         icon: 'Zap'         },
-      { type: 'retriever',         label: 'Vector Retriever',   icon: 'Search'      },
-      { type: 'memory',            label: 'Chat Memory',        icon: 'MemoryStick' },
-    ]
-  },
-  {
-    category: 'Managed Deep Agents',
-    items: [
-      { type: 'mda_middleware',    label: 'MDA Middleware',     icon: 'Settings'    },
-      { type: 'mda_memory',        label: 'MDA Memory',         icon: 'MemoryStick' },
-      { type: 'mda_sandbox',       label: 'MDA Sandbox',        icon: 'Box'         },
-      { type: 'mda_identity',      label: 'MDA Identity',       icon: 'UserCheck'   },
-      { type: 'mda_channel_slack', label: 'MDA Slack Channel',  icon: 'MessageSquare'},
-      { type: 'mda_channel_http',  label: 'MDA HTTP Channel',   icon: 'Globe'       },
-      { type: 'mda_interrupt',     label: 'MDA Interrupt',      icon: 'Timer'       },
-      { type: 'mda_schedule',      label: 'MDA Schedule',       icon: 'Clock'       },
-      { type: 'mda_eval',          label: 'MDA Eval',           icon: 'CheckSquare' },
-      { type: 'mda_runtime',       label: 'MDA Runtime',        icon: 'Play'        },
-      { type: 'mda_mcp_endpoint',  label: 'MDA MCP Endpoint',   icon: 'Server'      },
-      { type: 'mda_tools',         label: 'MDA Tools',          icon: 'PenTool'     },
-      { type: 'mda_backends',      label: 'MDA Backends',       icon: 'Database'    },
-      { type: 'mda_permissions',   label: 'MDA Permissions',    icon: 'UserCheck'   },
-      { type: 'mda_multimodal',    label: 'MDA Multimodal',     icon: 'Camera'      },
-      { type: 'mda_sandboxes',     label: 'MDA Sandboxes',      icon: 'Box'         },
-      { type: 'mda_interpreters',  label: 'MDA Interpreters',   icon: 'Code'        },
-      { type: 'mda_event_streaming', label: 'MDA Event Stream', icon: 'Wifi'        },
-      { type: 'mda_streaming',     label: 'MDA Streaming',      icon: 'Wifi'        },
-      { type: 'mda_skills',        label: 'MDA Skills',         icon: 'Zap'         },
-      { type: 'mda_memory',        label: 'MDA Memory',         icon: 'Database'    },
-      { type: 'mda_retrieval',     label: 'MDA Retrieval',      icon: 'Search'      },
-      { type: 'mda_context_engineering', label: 'MDA Context',  icon: 'Settings'    },
-      { type: 'mda_profiles',      label: 'MDA Profiles',       icon: 'UserCheck'   },
-      { type: 'mda_subagents',     label: 'MDA Subagents',      icon: 'Target'      },
-      { type: 'mda_human_in_the_loop', label: 'MDA HITL',       icon: 'UserCheck'   },
-      { type: 'mda_rubrics',       label: 'MDA Rubrics',        icon: 'Award'       },
-      { type: 'mda_middleware_custom', label: 'MDA Custom Middleware', icon: 'Layers' },
+      { type: 'langchain_model',      label: 'Chat Model (init_chat_model)', icon: 'Sparkles', desc: 'Configure provider, temperature, streaming, batching, reasoning effort' },
+      { type: 'langchain_message',    label: 'Messages & Multimodal',        icon: 'MessageSquare', desc: 'System, Human, AI, Tool, Multimodal content blocks' },
+      { type: 'langchain_tool',       label: 'Tool Definition (@tool)',       icon: 'PenTool', desc: 'Pydantic args schema, ToolRuntime context & return direct' },
+      { type: 'langchain_stream',     label: 'Event Streaming (v3)',         icon: 'Wifi', desc: 'Real-time v3 events, text/reasoning/tool_call stream projections' },
+      { type: 'langchain_middleware', label: 'Middleware Catalog',           icon: 'Settings', desc: 'Retry, PII Redaction, Model Call Limits, HITL, Context Editing' },
+      { type: 'langchain_mcp',        label: 'MCP Adapter & Fleet',          icon: 'Server', desc: 'Connect FastMCP servers, Stdio, HTTP, ClientGroup and Auth' },
+      { type: 'multiagent_subagent',  label: 'Subagent (Supervisor/Worker)', icon: 'Cpu', desc: 'Supervisor pattern, tool-per-agent, 3-tool async job delegation' },
+      { type: 'multiagent_handoff',   label: 'Agent Handoff',                icon: 'GitBranch', desc: 'Step-prompt state handoff or subgraph transfer via Command' },
+      { type: 'multiagent_skill',     label: 'Agent Skills (Progressive)',   icon: 'Zap', desc: 'Dynamic load_skill tool with progressive disclosure prompts' },
+      { type: 'multiagent_router',    label: 'Router & Dispatcher',          icon: 'Network', desc: 'Classify query, fan-out Send to vertical agents, synthesize' },
+      { type: 'multiagent_workflow',  label: 'Custom Hybrid Workflow',       icon: 'Layers', desc: 'Deterministic retrieval + agentic answer nodes' },
+      { type: 'langchain_acp',        label: 'ACP Server (Agent Client)',    icon: 'Terminal', desc: 'Expose Deep Agent to Zed/Toad editors via Agent Client Protocol' },
+      { type: 'openwiki',             label: 'OpenWiki (Code & Personal)',   icon: 'FileText', desc: 'Auto-maintained Markdown wiki with OKF v0.2 & Grounded Claims' },
+      { type: 'openwiki_search',      label: 'OpenWiki Search & Read',       icon: 'Search', desc: 'Model-free ranked workspace search & section retrieval' },
+      { type: 'openwiki_claims',      label: 'OpenWiki Grounded Claims',     icon: 'CheckSquare', desc: 'Inspect repo://path#Lx-Ly evidence sidecars' },
+      { type: 'openwiki_visualize',   label: 'OpenWiki Visualizer',          icon: 'Maximize', desc: 'Interactive node graph & live markdown visualizer export' },
+      { type: 'provider_integration', label: 'Provider Gateway (15+ Providers)', icon: 'Sparkles', desc: 'OpenAI, Anthropic, Google, AWS, NVIDIA, Azure, Ollama, Groq, Fireworks' },
+      { type: 'provider_swap',        label: 'Provider Swapping (Agnostic)', icon: 'RefreshCw', desc: 'Same prompt executed across multiple LLM providers' },
+      { type: 'provider_fallback',    label: 'Model Fallbacks & Router',     icon: 'GitBranch', desc: 'init_chat_model with with_fallbacks and exponential retry' },
+      { type: 'provider_vectorstore', label: 'Vector Store Catalog',         icon: 'Database', desc: 'Chroma, Pinecone, Qdrant, PGVector integrations' },
+      { type: 'provider_memory',      label: 'Provider Checkpointer & Memory', icon: 'Save', desc: 'AgentCore, Cosmos DB, Sqlite, InMemory LangGraph savers' },
+      { type: 'component_rag_pipeline', label: 'End-to-End RAG Pipeline',   icon: 'Network', desc: 'Complete 6-stage RAG: Loader -> Splitter -> Embedder -> VectorStore -> Retriever -> Model' },
+      { type: 'component_chat',       label: 'Chat Models (150+ Catalog)',  icon: 'Bot', desc: 'Dynamic factory loading for all hosted, local, router & gateway LLMs' },
+      { type: 'component_tool',       label: 'Tools & Toolkits (25+ Categories)', icon: 'PenTool', desc: 'Search, Code Interpreter, Productivity, DB, Finance, Security' },
+      { type: 'component_middleware', label: 'Middleware Catalog (60+ Guards)', icon: 'Settings', desc: 'Security, Memory, Compression, Routing, Governance guardrails' },
+      { type: 'component_sandbox',    label: 'Sandboxes & Backends (20+)',  icon: 'Box', desc: 'Daytona, E2B, Modal, AgentCore, Azure Blob, Mongo VFS' },
+      { type: 'chain',                label: 'LLM Chain',                    icon: 'Sparkles'    },
+      { type: 'deep_agent',           label: 'Deep Agent (AI Specialist)',   icon: 'Bot', desc: 'Autonomous AI Agent with tools, MCPs, memory & subagents in one place' },
+      { type: 'structured_output',    label: 'Structured Output',            icon: 'AlignLeft'   },
+      { type: 'document',             label: 'Document Loader',              icon: 'FileText'    },
+      { type: 'text_splitter',        label: 'Text Splitter',                icon: 'Scissors'    },
+      { type: 'embeddings',           label: 'Embeddings',                   icon: 'Zap'         },
+      { type: 'retriever',            label: 'Vector Retriever',             icon: 'Search'      },
+      { type: 'memory',               label: 'Chat Memory',                  icon: 'MemoryStick' },
     ]
   },
   {
     category: 'LangGraph & Agents',
     items: [
+      { type: 'functional_api',       label: 'Functional API (@entrypoint/@task)', icon: 'Code', desc: 'Futures, tasks, entrypoint.final, interrupt/resume' },
+      { type: 'graph_api_deep',       label: 'Graph API Deep-Dive',   icon: 'GitBranch', desc: 'Multiple schemas, reducers, Overwrite, Command.PARENT, cache' },
+      { type: 'observability',        label: 'Observability & Tracing',icon: 'Eye', desc: 'LangSmith tracing, selective context, tags & SSN anonymizer' },
+      { type: 'compat',               label: 'Compatibility & Deploy', icon: 'Box', desc: 'Schema evolution (NotRequired), business versioning, langgraph.json' },
       { type: 'langgraph_tool',       label: 'Agent Tool Node',       icon: 'PenTool'   },
       { type: 'langgraph_router',     label: 'Conditional Router',    icon: 'GitBranch' },
       { type: 'prompt_chain',         label: 'Prompt Chaining',       icon: 'Link'      },
@@ -93,10 +89,11 @@ const NODE_TYPES = [
   {
     category: 'Tools & Integrations',
     items: [
-      { type: 'http',       label: 'HTTP Request',   icon: 'Globe'     },
-      { type: 'database',   label: 'SQL Database',   icon: 'Database'  },
-      { type: 'readfile',   label: 'File Operations',icon: 'FolderSync'},
-      { type: 'webscraper', label: 'Web Scraper',    icon: 'Link'      },
+      { type: 'http',        label: 'HTTP Request',        icon: 'Globe'      },
+      { type: 'database',    label: 'SQL Database',        icon: 'Database'   },
+      { type: 'readfile',    label: 'File Operations',     icon: 'FolderSync' },
+      { type: 'webscraper',  label: 'Web Scraper',         icon: 'Link'       },
+      { type: 'integration', label: 'Cloud & API Integration (190+)', icon: 'Layers', integration_name: 'aws', desc: 'Connect AWS, Slack, Stripe, Notion, Discord and 190+ services' },
     ]
   },
   {
@@ -301,7 +298,7 @@ const ICONS = {
   ChevronDown, Table, Box, AlignLeft, Repeat, MonitorPlay,
   RotateCcw, ArrowLeft, ArrowRight, Maximize, Upload, CheckSquare, CheckCircle,
   Target, List, Hash, Eye, Cookie, Wifi, Crosshair, SquareCode,
-  RefreshCw, Pointer, ChevronsDown, Move, XCircle, Filter, Server, FileSpreadsheet
+  RefreshCw, Pointer, ChevronsDown, Move, XCircle, Filter, Server, FileSpreadsheet, Bot
 };
 
 const getCategoryColor = (category) => {
@@ -371,10 +368,12 @@ export default function Sidebar({ width, onAddNode }) {
                 const IconComp = ICONS[a.icon] || Globe;
                 const colors = getCategoryColor(g.category);
                 return (
-                <button 
+                <div 
+                  role="button"
+                  tabIndex={0}
                   className="node-choice" 
                   key={a.label}
-                  draggable
+                  draggable={true}
                   onDragStart={(e) => onDragStart(e, a)}
                   onClick={() => {
                     if (onAddNode) {
@@ -388,13 +387,28 @@ export default function Sidebar({ width, onAddNode }) {
                       });
                     }
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (onAddNode) {
+                        onAddNode({ 
+                          ...a,
+                          label: a.label, 
+                          type: a.type, 
+                          icon: a.icon, 
+                          desc: a.desc || 'Configure this action', 
+                          action: a.type 
+                        });
+                      }
+                    }
+                  }}
                 >
                   <span className={`choice-symbol ${a.type}`}>
                     <IconComp size={14} />
                   </span>
                   {a.label}
                   <Plus className="add-symbol" />
-                </button>
+                </div>
               )})}
             </section>
           ); 

@@ -41,9 +41,9 @@ export default function TitleBar({ currentProject, user, license, onOpenAuth, th
 
   const openWebsiteLogin = () => {
     if (window.electronAPI?.openExternal) {
-      window.electronAPI.openExternal('https://hyperflow.in');
+      window.electronAPI.openExternal('https://www.hyperflow.in');
     } else {
-      window.open('https://hyperflow.in', '_blank');
+      window.open('https://www.hyperflow.in', '_blank');
     }
   };
 
@@ -87,41 +87,51 @@ export default function TitleBar({ currentProject, user, license, onOpenAuth, th
         </span>
       </div>
 
-      {/* Center: Search / Command Prompt Bar (Cursor / VS Code style) */}
+      {/* Center: Search / Command Prompt Bar (VS Code / Cursor command palette) */}
       <div
         style={{
           flex: 1,
-          maxWidth: '440px',
+          maxWidth: '460px',
           height: '24px',
-          background: isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)',
+          background: isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.05)',
           border: isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '5px',
+          borderRadius: '6px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '6px',
-          fontSize: '11px',
+          gap: '8px',
+          fontSize: '11.5px',
           color: isLight ? '#64748b' : '#94a3b8',
           margin: '0 16px',
           WebkitAppRegion: 'no-drag',
-          cursor: 'pointer'
+          cursor: 'pointer',
+          transition: 'all 0.15s ease'
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.background = isLight ? 'rgba(0, 0, 0, 0.07)' : 'rgba(255, 255, 255, 0.08)';
+          e.currentTarget.style.borderColor = isLight ? 'rgba(0, 0, 0, 0.15)' : 'rgba(255, 255, 255, 0.16)';
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.background = isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.05)';
+          e.currentTarget.style.borderColor = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.08)';
         }}
         onClick={() => {
           window.dispatchEvent(new CustomEvent('open-command-palette'));
         }}
       >
-        <span>Search actions, nodes or workflows</span>
+        <span style={{ fontWeight: 450 }}>Search actions, nodes or workflows</span>
         <span
           style={{
             fontSize: '9px',
             padding: '1px 5px',
-            background: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.07)',
-            borderRadius: '3px',
-            color: isLight ? '#475569' : '#94a3b8',
-            border: isLight ? '1px solid rgba(0, 0, 0, 0.1)' : '1px solid rgba(255, 255, 255, 0.1)'
+            background: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+            borderRadius: '4px',
+            color: isLight ? '#475569' : '#cbd5e1',
+            border: isLight ? '1px solid rgba(0, 0, 0, 0.1)' : '1px solid rgba(255, 255, 255, 0.12)',
+            fontFamily: 'monospace'
           }}
         >
-          Ctrl + K
+          Ctrl K
         </span>
       </div>
 
@@ -135,20 +145,31 @@ export default function TitleBar({ currentProject, user, license, onOpenAuth, th
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '3px 8px',
+              padding: '2px 9px',
               marginRight: '8px',
-              background: 'rgba(56, 189, 248, 0.08)',
+              background: 'rgba(56, 189, 248, 0.1)',
               border: '1px solid rgba(56, 189, 248, 0.25)',
               borderRadius: '4px',
-              fontSize: '10.5px',
+              fontSize: '11px',
               fontWeight: 600,
               color: '#38bdf8',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              transition: 'background 0.15s ease'
             }}
-            title="Authenticated via hyperflow.in"
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(56, 189, 248, 0.18)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'rgba(56, 189, 248, 0.1)'}
+            title={
+              license?.allowed
+                ? `Trial started: ${license.trialStartedAt ? new Date(license.trialStartedAt).toLocaleString() : 'N/A'}\nTrial ends: ${license.trialEndsAt ? new Date(license.trialEndsAt).toLocaleString() : 'N/A'}\nTime left: ${license.trialDaysLeft ?? 0}d ${license.trialHoursLeft ?? 0}h`
+                : 'Trial Expired'
+            }
           >
             <ShieldCheck size={12} />
-            <span>{license?.allowed ? `${license.trialDaysLeft ?? 7}d Trial` : 'Trial Expired'}</span>
+            <span>
+              {license?.allowed
+                ? `${license.trialDaysLeft ?? 7}d ${license.trialHoursLeft ? `${license.trialHoursLeft}h ` : ''}Trial`
+                : 'Trial Expired'}
+            </span>
           </div>
         ) : (
           <button
@@ -159,18 +180,27 @@ export default function TitleBar({ currentProject, user, license, onOpenAuth, th
               gap: '5px',
               padding: '3px 9px',
               marginRight: '8px',
-              background: '#0284c7',
-              border: 'none',
+              background: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
               borderRadius: '4px',
-              fontSize: '10.5px',
-              fontWeight: 700,
-              color: '#ffffff',
-              cursor: 'pointer'
+              fontSize: '11px',
+              fontWeight: 500,
+              color: '#94a3b8',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)';
+              e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+              e.currentTarget.style.color = '#94a3b8';
             }}
             title="Sign in with your hyperflow.in account"
           >
             <Globe size={11} />
-            <span>Login on hyperflow.in</span>
+            <span>Login</span>
             <ExternalLink size={10} />
           </button>
         )}

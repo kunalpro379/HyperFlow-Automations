@@ -16,9 +16,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Hyperflow — Hyper Agentic Automation. Everything to anything." },
-      { name: "description", content: "Hyperflow is the agentic automation platform: visual workflow canvas, AI agents, MCP support, browser & Windows automation, RAG and 100+ integrations. Start your 7-day free trial." },
+      { name: "description", content: "Hyperflow is the agentic automation platform: visual workflow canvas, AI agents, MCP support, browser & Windows automation, RAG and 100+ integrations." },
       { property: "og:title", content: "Hyperflow — Hyper Agentic Automation" },
-      { property: "og:description", content: "Execute multi-agent workflows, browser automations and enterprise tools on one unified canvas. 7-day free trial." },
+      { property: "og:description", content: "Execute multi-agent workflows, browser automations and enterprise tools on one unified canvas." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -45,7 +45,7 @@ const howItWorks = [
 
 const enterprise = [
   { icon: KeyRound, title: "Central Authentication", text: "Users sign in through Keycloak with Google or GitHub OAuth2. Client application files contain no license secrets." },
-  { icon: Timer, title: "7-Day Free Trial", text: "Every sign-in activates a dedicated 7-day trial with full platform access. No card required." },
+  { icon: Timer, title: "Development Bypass", text: "Local developers can explicitly bypass authentication for test and evaluation environments." },
   { icon: Lock, title: "Local Execution Isolation", text: "The local license client caches active sessions in-memory, so execution requests run locally with zero latency." },
   { icon: FolderKanban, title: "Workspace & Projects", text: "Once authenticated, unlock your personal workspace with project isolation, templates and the Python action engine." },
 ];
@@ -99,55 +99,6 @@ const integrations = [
   "Linear", "Salesforce", "Dropbox", "Zoom", "AWS", "Bitbucket", "Bitly", "Bubble",
   "Calendly", "Cisco", "Clearbit", "Cloudflare", "Cockpit", "Coda", "Datadog"
 ];
-
-const plans = [
-  {
-    name: "Free",
-    price: "$0",
-    unit: "/month",
-    note: "For tinkerers & testing",
-    items: [
-      "3 active autonomous workflows",
-      "Interactive graph canvas editor",
-      "Browser & Playwright automation",
-      "10 native app integrations",
-      "Community support",
-    ],
-  },
-  {
-    name: "Pro",
-    price: "$10",
-    unit: "/month",
-    note: "Full Agentic AI & MCP power",
-    popular: true,
-    items: [
-      "Unlimited autonomous workflows",
-      "Browser + Windows RPA automation",
-      "Autonomous AI agents with tool reasoning",
-      "Native MCP server integrations",
-      "Self-healing AI recovery loops",
-      "RAG & vector knowledge memory",
-      "100+ app integrations",
-    ],
-  },
-  {
-    name: "Enterprise",
-    price: "$50",
-    unit: "/month · 15 users",
-    note: "For high-velocity teams",
-    items: [
-      "Everything in Pro included",
-      "15 user seats with project isolation",
-      "Central Keycloak OAuth2 SSO",
-      "In-memory local license security",
-      "Zero secret leakage architecture",
-      "Dedicated high-throughput runners",
-      "Priority SLA & custom MCP tools",
-    ],
-  },
-];
-
-
 
 function Index() {
   const taglines = [
@@ -205,6 +156,27 @@ function Index() {
       <NodeField />
       <SiteNav />
 
+      <section id="bypass" className="border-b glass">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="font-mono text-xs font-bold uppercase tracking-widest text-primary">Development Access</span>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Test the complete local workflow and browser surfaces without a login or license token.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              document.cookie = "hyperflow_bypass=1; path=/";
+              window.location.assign("http://localhost:3000");
+            }}
+            className="group flex shrink-0 items-center justify-between gap-8 border border-foreground px-5 py-3 text-sm font-semibold transition-colors hover:bg-foreground hover:text-background"
+          >
+            Enter Bypass Mode <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </button>
+        </div>
+      </section>
+
       {/* Hero */}
       <section className="mx-auto flex max-w-7xl flex-col justify-start px-6 pt-24 pb-10">
         <div className="min-h-[110px] md:min-h-[140px] flex items-start gap-4 sm:gap-6">
@@ -234,10 +206,10 @@ function Index() {
 
           <div className="animate-rise flex flex-wrap gap-4 md:justify-end" style={{ animationDelay: "0.35s" }}>
             <a
-              href="#waitlist"
+              href="#bypass"
               className="group flex w-60 items-center justify-between bg-foreground px-6 py-4 font-semibold text-background transition-colors hover:bg-sky-400 hover:text-black"
             >
-              Start 7-Day Free Trial <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              Open Development Mode <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </a>
             <a
               href="#waitlist"
@@ -350,49 +322,6 @@ function Index() {
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="mx-auto max-w-7xl px-4 sm:px-6 py-12 md:py-32">
-        <h2 className="text-3xl sm:text-5xl font-medium md:text-6xl">Simple pricing.</h2>
-        <p className="mt-2 sm:mt-4 text-xs sm:text-base text-muted-foreground">Start free with 7-day access. Scale when you are ready.</p>
-        <div className="mt-8 sm:mt-16 grid gap-4 sm:gap-6 md:grid-cols-3">
-          {plans.map((p) => (
-            <div
-              key={p.name}
-              className={`glass relative flex flex-col border p-5 sm:p-8 transition-transform hover:-translate-y-1 ${p.popular ? "border-primary ring-1 ring-primary" : ""
-                }`}
-            >
-              {p.popular && (
-                <span className="absolute right-0 top-0 bg-primary px-2.5 py-0.5 sm:px-3 sm:py-1 font-mono text-[9px] sm:text-[10px] uppercase tracking-widest text-primary-foreground font-bold">
-                  Most popular
-                </span>
-              )}
-              <h3 className="text-lg sm:text-2xl font-semibold">{p.name}</h3>
-              <p className="mt-0.5 sm:mt-1 text-xs sm:text-sm text-muted-foreground">{p.note}</p>
-              <p className="mt-4 sm:mt-10 font-display text-3xl sm:text-6xl font-medium">
-                {p.price}
-                <span className="text-xs sm:text-base text-muted-foreground font-normal"> {p.unit}</span>
-              </p>
-              <ul className="mt-4 sm:mt-8 flex-1 space-y-2 sm:space-y-3 text-xs sm:text-sm">
-                {p.items.map((it) => (
-                  <li key={it} className="flex gap-2 sm:gap-3 items-start">
-                    <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-sky-400 mt-0.5" />
-                    <span className="leading-tight">{it}</span>
-                  </li>
-                ))}
-              </ul>
-              <a
-                href="#waitlist"
-                className={`group mt-6 sm:mt-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 text-xs sm:text-sm font-semibold transition-colors ${p.popular
-                    ? "bg-primary text-primary-foreground hover:bg-foreground hover:text-background"
-                    : "border border-foreground hover:bg-foreground hover:text-background"
-                  }`}
-              >
-                Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-1" />
-              </a>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* Founder & Contact Section */}
       <section id="contact" className="border-t py-20 glass">

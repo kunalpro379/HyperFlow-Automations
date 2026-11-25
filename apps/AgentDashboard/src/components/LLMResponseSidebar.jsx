@@ -45,14 +45,14 @@ export default function LLMResponseSidebar({ isOpen, onClose, messages = [], onC
     <aside
       style={{
         position: 'fixed',
-        top: 0,
+        top: '36px',
         right: 0,
         bottom: 0,
         width: '420px',
         maxWidth: '92vw',
-        background: 'var(--panel-bg, #0a0a0a)',
-        borderLeft: '1px solid var(--border-color, #262626)',
-        boxShadow: '-8px 0 28px rgba(0,0,0,0.4)',
+        background: 'var(--panel-bg, #ffffff)',
+        borderLeft: '1px solid var(--border-color, #e5e5e5)',
+        boxShadow: '-8px 0 28px rgba(0,0,0,0.12)',
         zIndex: 90,
         display: 'flex',
         flexDirection: 'column',
@@ -177,14 +177,27 @@ export default function LLMResponseSidebar({ isOpen, onClose, messages = [], onC
             key={f.id}
             onClick={() => setFilterType(f.id)}
             style={{
-              background: filterType === f.id ? 'var(--input-bg, #1e1e24)' : 'transparent',
-              border: `1px solid ${filterType === f.id ? '#10a37f' : 'var(--border-color, #262626)'}`,
-              color: filterType === f.id ? '#10a37f' : 'var(--text-muted, #888888)',
-              padding: '2px 8px',
-              borderRadius: '0px',
+              background: filterType === f.id ? 'rgba(16, 163, 127, 0.1)' : 'transparent',
+              border: `1px solid ${filterType === f.id ? 'rgba(16, 163, 127, 0.3)' : 'transparent'}`,
+              color: filterType === f.id ? '#10a37f' : 'var(--text-muted, #71717a)',
+              padding: '3px 10px',
+              borderRadius: '20px',
               cursor: 'pointer',
-              fontSize: '10px',
-              fontWeight: 600
+              fontSize: '10.5px',
+              fontWeight: 500,
+              transition: 'all 0.15s ease'
+            }}
+            onMouseEnter={e => {
+              if (filterType !== f.id) {
+                e.currentTarget.style.background = 'rgba(0,0,0,0.04)';
+                e.currentTarget.style.color = 'var(--text-main, #18181b)';
+              }
+            }}
+            onMouseLeave={e => {
+              if (filterType !== f.id) {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = 'var(--text-muted, #71717a)';
+              }
             }}
           >
             {f.label}

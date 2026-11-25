@@ -172,3 +172,9 @@ $RECYCLE.BIN/
 !.vscode/launch.json
 !.vscode/extensions.json
 .history/
+
+# ==========================================
+# Experiments & Private
+# ==========================================
+Experiments/
+DONTSEEMEE/

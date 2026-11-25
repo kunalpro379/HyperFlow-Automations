@@ -1,1 +1,0 @@
-# MCPBrowser package

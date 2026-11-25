@@ -9,6 +9,7 @@ export let supabase = null;
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('we_auth_token') || null);
+  const [isBypassed, setIsBypassed] = useState(() => localStorage.getItem('we_bypass_auth') === 'true');
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('we_auth_user');
     return saved ? JSON.parse(saved) : null;
@@ -21,11 +22,25 @@ export const AuthProvider = ({ children }) => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authConfig, setAuthConfig] = useState(null);
 
+  // Initialize Supabase eagerly from environment variables if present
+  const defaultSbUrl = import.meta.env.VITE_SUPABASE_URL || 'https://evpbiehpdhmxhewgfetw.supabase.co';
+  const defaultSbKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cGJpZWhwZGhteGhld2dmZXR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyMTAzNTQsImV4cCI6MjEwNzc4NjM1NH0.0C80OzBpT3nbvhQ6FsXDZCHgXikF86xwr2M-bKipGrk';
+
   // Initialize and discover OAuth configuration from central AuthServer
   useEffect(() => {
     let active = true;
 
     async function initAuth() {
+      // Step 1: Initialize local Supabase instance immediately if keys are available
+      if (!supabase && defaultSbUrl && defaultSbKey) {
+        try {
+          supabase = createClient(defaultSbUrl, defaultSbKey);
+          setupSupabaseListeners(supabase);
+        } catch (e) {
+          console.error('[Auth] Failed to initialize default Supabase client:', e);
+        }
+      }
+
       try {
         // Fetch OAuth discovery config from Central AuthServer
         const authServerHost = AUTH_SERVER_URL || `${window.location.protocol}//${window.location.hostname}:8080`;
@@ -34,8 +49,8 @@ export const AuthProvider = ({ children }) => {
           const cfg = await res.json();
           if (active) setAuthConfig(cfg);
 
-          const sbUrl = cfg.supabaseUrl || import.meta.env.VITE_SUPABASE_URL;
-          const sbKey = cfg.supabaseAnonKey || import.meta.env.VITE_SUPABASE_ANON_KEY;
+          const sbUrl = cfg.supabaseUrl || defaultSbUrl;
+          const sbKey = cfg.supabaseAnonKey || defaultSbKey;
 
           if (sbUrl && sbKey && !supabase) {
             supabase = createClient(sbUrl, sbKey);
@@ -44,7 +59,7 @@ export const AuthProvider = ({ children }) => {
           }
         }
       } catch (err) {
-        console.warn('Central AuthServer discovery notice:', err);
+        console.warn('Central AuthServer discovery notice (continuing with local Supabase):', err);
       }
 
       // Listen for Electron deep link auth callbacks (hyperflow://auth?access_token=...)
@@ -105,24 +120,55 @@ export const AuthProvider = ({ children }) => {
     const email = sbUser.email || '';
     const username = sbUser.user_metadata?.user_name || sbUser.user_metadata?.full_name || email.split('@')[0] || 'User';
 
+    // Calculate remaining days & hours from Supabase metadata if present
+    const sbCreatedAt = sbUser.created_at ? new Date(sbUser.created_at) : new Date();
+    const trialStartedAt = sbUser.user_metadata?.trial_started_at || sbCreatedAt.toISOString();
+    
+    // Default 7 days trial duration
+    let trialEndsAt = sbUser.user_metadata?.trial_ends_at;
+    if (!trialEndsAt) {
+      const endsDate = new Date(new Date(trialStartedAt).getTime() + 7 * 24 * 60 * 60 * 1000);
+      trialEndsAt = endsDate.toISOString();
+    }
+
+    const now = Date.now();
+    const endsMs = new Date(trialEndsAt).getTime();
+    const remainingMs = Math.max(0, endsMs - now);
+    const calculatedDaysLeft = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+    const calculatedHoursLeft = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    const isTrialActive = remainingMs > 0;
+
     const profile = {
       keycloakId: sbUser.id,
       email: email,
       username: username,
       displayName: sbUser.user_metadata?.full_name || username,
       plan: 'TRIAL',
-      trialActive: true,
-      trialDaysLeft: 7,
-      hasAccess: true
+      trialActive: isTrialActive,
+      trialStartedAt: trialStartedAt,
+      trialEndsAt: trialEndsAt,
+      trialDaysLeft: calculatedDaysLeft,
+      trialHoursLeft: calculatedHoursLeft,
+      hasAccess: isTrialActive
+    };
+
+    const licData = {
+      allowed: isTrialActive,
+      trialActive: isTrialActive,
+      trialStartedAt: trialStartedAt,
+      trialEndsAt: trialEndsAt,
+      trialDaysLeft: calculatedDaysLeft,
+      trialHoursLeft: calculatedHoursLeft,
+      plan: 'TRIAL'
     };
 
     localStorage.setItem('we_auth_token', jwtToken);
     localStorage.setItem('we_auth_user', JSON.stringify(profile));
-    localStorage.setItem('we_license_status', JSON.stringify({ allowed: true, trialDaysLeft: 7, plan: 'TRIAL' }));
+    localStorage.setItem('we_license_status', JSON.stringify(licData));
 
     setToken(jwtToken);
     setUser(profile);
-    setLicense({ allowed: true, trialDaysLeft: 7, plan: 'TRIAL' });
+    setLicense(licData);
     setLoading(false);
 
     // Also notify central AuthServer to record trial in Supabase DB
@@ -172,19 +218,39 @@ export const AuthProvider = ({ children }) => {
       const base64Url = jwtToken.split('.')[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
       const payload = JSON.parse(decodeURIComponent(escape(window.atob(base64))));
+      
+      const trialStartedAt = payload.iat ? new Date(payload.iat * 1000).toISOString() : new Date().toISOString();
+      const trialEndsAt = new Date(new Date(trialStartedAt).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const remainingMs = Math.max(0, new Date(trialEndsAt).getTime() - Date.now());
+      const daysLeft = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+      const hoursLeft = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+
       const mockUser = {
         keycloakId: payload.sub,
         email: payload.email || `${payload.preferred_username || 'user'}@local`,
         username: payload.preferred_username || payload.name || 'User',
         displayName: payload.name || payload.preferred_username,
         plan: 'TRIAL',
-        trialActive: true,
-        trialDaysLeft: 7,
-        hasAccess: true
+        trialActive: remainingMs > 0,
+        trialStartedAt: trialStartedAt,
+        trialEndsAt: trialEndsAt,
+        trialDaysLeft: daysLeft,
+        trialHoursLeft: hoursLeft,
+        hasAccess: remainingMs > 0
+      };
+      const lic = {
+        allowed: remainingMs > 0,
+        trialActive: remainingMs > 0,
+        trialStartedAt: trialStartedAt,
+        trialEndsAt: trialEndsAt,
+        trialDaysLeft: daysLeft,
+        trialHoursLeft: hoursLeft,
+        plan: 'TRIAL'
       };
       setUser(mockUser);
-      setLicense({ allowed: true, trialDaysLeft: 7, plan: 'TRIAL' });
+      setLicense(lic);
       localStorage.setItem('we_auth_user', JSON.stringify(mockUser));
+      localStorage.setItem('we_license_status', JSON.stringify(lic));
     } catch (err) {
       console.error('Failed to parse token payload:', err);
     }
@@ -200,10 +266,21 @@ export const AuthProvider = ({ children }) => {
       if (res.ok) {
         const data = await res.json();
         setUser(data);
+
+        let daysLeft = data.trialDaysLeft;
+        let hoursLeft = 0;
+        if (data.trialEndsAt) {
+          const remainingMs = Math.max(0, new Date(data.trialEndsAt).getTime() - Date.now());
+          daysLeft = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+          hoursLeft = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+        }
+
         const lic = {
           allowed: data.hasAccess,
           trialActive: data.trialActive,
-          trialDaysLeft: data.trialDaysLeft,
+          trialStartedAt: data.trialStartedAt || data.createdAt,
+          trialDaysLeft: daysLeft,
+          trialHoursLeft: hoursLeft,
           trialEndsAt: data.trialEndsAt,
           plan: data.plan,
           blocked: data.blocked
@@ -223,7 +300,15 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithOAuth = async (provider) => {
-    // 1. If Supabase is active, use official Supabase OAuth (Google / GitHub)
+    // 1. Ensure Supabase client is initialized
+    if (!supabase && defaultSbUrl && defaultSbKey) {
+      try {
+        supabase = createClient(defaultSbUrl, defaultSbKey);
+      } catch (e) {
+        console.error('[Auth] Failed to create Supabase client:', e);
+      }
+    }
+
     if (supabase) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider || 'github',
@@ -242,13 +327,89 @@ export const AuthProvider = ({ children }) => {
     alert(`Please set VITE_SUPABASE_ANON_KEY in AgentDashboard/.env to activate Supabase ${provider} sign-in.`);
   };
 
+  const devDemoLogin = () => {
+    const mockUser = {
+      keycloakId: 'guest-local-user',
+      email: 'admin@hyperflow.local',
+      username: 'Admin',
+      displayName: 'Admin User',
+      plan: 'PRO',
+      trialActive: true,
+      trialStartedAt: new Date().toISOString(),
+      trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      trialDaysLeft: 30,
+      trialHoursLeft: 0,
+      hasAccess: true
+    };
+    const mockLicense = {
+      allowed: true,
+      trialActive: true,
+      trialStartedAt: new Date().toISOString(),
+      trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      trialDaysLeft: 30,
+      trialHoursLeft: 0,
+      plan: 'PRO'
+    };
+    const mockToken = 'dev-local-jwt-token';
+
+    localStorage.setItem('we_auth_token', mockToken);
+    localStorage.setItem('we_auth_user', JSON.stringify(mockUser));
+    localStorage.setItem('we_license_status', JSON.stringify(mockLicense));
+
+    setToken(mockToken);
+    setUser(mockUser);
+    setLicense(mockLicense);
+    setLoading(false);
+    setShowAuthModal(false);
+  };
+
+  const bypassAuthentication = () => {
+    const mockUser = {
+      keycloakId: 'developer-unrestricted',
+      email: 'admin@hyperflow.local',
+      username: 'Developer',
+      displayName: 'Developer (Auth Bypassed)',
+      plan: 'ENTERPRISE_UNRESTRICTED',
+      trialActive: true,
+      trialStartedAt: new Date().toISOString(),
+      trialEndsAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      trialDaysLeft: 365,
+      trialHoursLeft: 0,
+      hasAccess: true,
+      isBypassed: true
+    };
+    const mockLicense = {
+      allowed: true,
+      trialActive: true,
+      trialDaysLeft: 365,
+      trialHoursLeft: 0,
+      plan: 'ENTERPRISE_UNRESTRICTED',
+      isBypassed: true
+    };
+    const mockToken = 'bypass-auth-developer-token';
+
+    localStorage.setItem('we_bypass_auth', 'true');
+    localStorage.setItem('we_auth_token', mockToken);
+    localStorage.setItem('we_auth_user', JSON.stringify(mockUser));
+    localStorage.setItem('we_license_status', JSON.stringify(mockLicense));
+
+    setIsBypassed(true);
+    setToken(mockToken);
+    setUser(mockUser);
+    setLicense(mockLicense);
+    setLoading(false);
+    setShowAuthModal(false);
+  };
+
   const logout = async () => {
     if (supabase) {
       try { await supabase.auth.signOut(); } catch {}
     }
+    localStorage.removeItem('we_bypass_auth');
     localStorage.removeItem('we_auth_token');
     localStorage.removeItem('we_auth_user');
     localStorage.removeItem('we_license_status');
+    setIsBypassed(false);
     setToken(null);
     setUser(null);
     setLicense(null);
@@ -262,7 +423,10 @@ export const AuthProvider = ({ children }) => {
       loading,
       showAuthModal,
       setShowAuthModal,
+      isBypassed,
+      bypassAuthentication,
       loginWithOAuth,
+      devDemoLogin,
       logout
     }}>
       {children}

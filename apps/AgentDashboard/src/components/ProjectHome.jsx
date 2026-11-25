@@ -183,7 +183,7 @@ export default function ProjectHome({ theme, onOpenProject, onToggleTheme }) {
           <div style={{
             position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 9999, backdropFilter: 'blur(4px)'
+            zIndex: 9999, backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)'
           }}>
             <div style={{
               background: isDark ? '#161b26' : '#ffffff',

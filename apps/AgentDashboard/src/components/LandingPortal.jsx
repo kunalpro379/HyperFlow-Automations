@@ -264,6 +264,7 @@ export default function LandingPortal({ onEnterWorkspace, onOpenAuth }) {
               Open Hyperflow Workspace <ArrowRight size={16} />
             </Button>
           ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
               <Button
                 size="lg"
                 onClick={onOpenAuth}
@@ -271,7 +272,7 @@ export default function LandingPortal({ onEnterWorkspace, onOpenAuth }) {
                   background: '#ffffff',
                   color: '#000000',
                   height: '46px',
-                  padding: '0 32px',
+                  padding: '0 28px',
                   borderRadius: '0px',
                   fontSize: '14px',
                   fontWeight: 800,
@@ -286,6 +287,32 @@ export default function LandingPortal({ onEnterWorkspace, onOpenAuth }) {
               >
                 Sign In With GitHub / Google <ArrowRight size={16} />
               </Button>
+
+              <Button
+                size="lg"
+                onClick={() => {
+                  if (devDemoLogin) devDemoLogin();
+                }}
+                style={{
+                  background: '#10b981',
+                  color: '#ffffff',
+                  height: '46px',
+                  padding: '0 28px',
+                  borderRadius: '0px',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  border: '1px solid #10b981',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}
+              >
+                <ShieldCheck size={16} /> Offline / Developer Login
+              </Button>
+            </div>
           )}
         </div>
 

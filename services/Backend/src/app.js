@@ -30,9 +30,10 @@ app.use('/api', mcpRoutes);
 
 
 // Serve Frontend
-app.use(express.static(path.join(__dirname, '../../AgentDashboard/dist')));
+const frontendDist = path.resolve(__dirname, '../../../apps/AgentDashboard/dist');
+app.use(express.static(frontendDist));
 app.get('/{*splat}', (req, res) => {
-  res.sendFile(path.join(__dirname, '../../AgentDashboard/dist/index.html'));
+  res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
 module.exports = app;

@@ -23,9 +23,27 @@ export default memo(({ data, isConnectable, selected }) => {
   if (type) {
     if (type.startsWith('logic_') || type.startsWith('flow_') || type === 'condition') {
       kind = 'logic';
-    } else if (['subagent', 'langgraph_tool', 'human', 'chain', 'structured_output', 'deep_agent', 'managed_deep_agent'].includes(type) || type.startsWith('mda_')) {
+    } else if ([
+      'subagent', 'langgraph_tool', 'human', 'chain', 'structured_output', 'deep_agent',
+      'managed_deep_agent', 'langgraph_router', 'prompt_chain', 'parallel_builder',
+      'orchestrator_worker', 'evaluator_optimizer', 'langgraph_store', 'fault_tolerance',
+      'reducer_overwrite', 'command_node', 'loop_controller', 'mermaid_visualizer',
+      'state_manager', 'send_map', 'checkpoint', 'document', 'text_splitter',
+      'embeddings', 'retriever', 'memory',
+      'langchain_model', 'langchain_message', 'langchain_tool', 'langchain_stream',
+      'langchain_middleware', 'multiagent_subagent', 'multiagent_handoff',
+      'multiagent_skill', 'multiagent_router', 'multiagent_workflow', 'langchain_acp',
+      'functional_api', 'graph_api_deep', 'observability', 'compat',
+      'openwiki', 'openwiki_init', 'openwiki_update', 'openwiki_search', 'openwiki_read', 'openwiki_claims', 'openwiki_visualize',
+      'provider_integration', 'provider_swap', 'provider_fallback', 'provider_vectorstore', 'provider_memory',
+      'component_integration', 'component_rag_pipeline', 'component_chat', 'component_tool',
+      'component_middleware', 'component_sandbox', 'component_checkpointer', 'component_store',
+      'component_splitter', 'component_embedding', 'component_vectorstore', 'component_loader'
+    ].includes(type) || type.startsWith('mda_') || type.startsWith('multiagent_') || type.startsWith('openwiki') || type.startsWith('provider_') || type.startsWith('component_')) {
       kind = 'agent';
-    } else if (type === 'mcp_tool' || type === 'mcp_server' || type === 'mcp_node' || type === 'mcp') {
+    } else if (type === 'integration' || type === 'integration_node' || type === 'service_integration' || data.integration_name) {
+      kind = 'integration';
+    } else if (type === 'mcp_tool' || type === 'mcp_server' || type === 'mcp_node' || type === 'mcp' || type === 'langchain_mcp') {
       kind = 'mcp';
     } else if (type.startsWith('browser_') || type.startsWith('win_') || type.includes('automation')) {
       kind = 'automation';
@@ -37,7 +55,9 @@ export default memo(({ data, isConnectable, selected }) => {
   // Derive number and category text
   const numberStr = data.number || '00';
   let catText = kind.toUpperCase();
-  if (kind === 'automation') {
+  if (kind === 'integration') {
+    catText = data.integration_name ? `INTEGRATION / ${data.integration_name.toUpperCase()}` : 'INTEGRATION';
+  } else if (kind === 'automation') {
     catText = (type && type.startsWith('win_')) ? 'WINDOWS' : 'BROWSER';
   } else if (kind === 'mcp') {
     catText = data.mcpServer ? `MCP / ${data.mcpServer.toUpperCase()}` : 'MCP SERVER';
@@ -50,8 +70,7 @@ export default memo(({ data, isConnectable, selected }) => {
       <div className={`workflow-node display ${selected ? 'selected' : ''}`}>
         <span className="node-number">{numberStr} / DISPLAY</span>
         <Handle id="in" type="target" position={Position.Left} isConnectable={isConnectable} />
-        <Handle id="in_source" type="source" position={Position.Left} isConnectable={isConnectable} style={{ opacity: 0 }} />
-        
+
         <div className="node-top">
           <div className="node-icon"><MonitorPlay size={15} /></div>
           <div>
@@ -74,7 +93,6 @@ export default memo(({ data, isConnectable, selected }) => {
           </div>
         )}
         <Handle id="out" type="source" position={Position.Right} isConnectable={isConnectable} />
-        <Handle id="out_target" type="target" position={Position.Right} isConnectable={isConnectable} style={{ opacity: 0 }} />
       </div>
     );
   }
@@ -91,14 +109,11 @@ export default memo(({ data, isConnectable, selected }) => {
   return (
     <div className={`workflow-node ${kind} ${selected ? 'selected' : ''}`}>
       <span className="node-number">{numberStr} / {catText}</span>
-      
+
       {kind !== 'trigger' && (
-        <>
-          <Handle id="in" type="target" position={Position.Left} isConnectable={isConnectable} />
-          <Handle id="in_source" type="source" position={Position.Left} isConnectable={isConnectable} style={{ opacity: 0 }} />
-        </>
+        <Handle id="in" type="target" position={Position.Left} isConnectable={isConnectable} />
       )}
-      
+
       <div className="node-top">
         <div className="node-icon" style={kind === 'mcp' && data.mcpServer === 'excel' ? { background: 'rgba(16, 124, 65, 0.15)', color: '#107c41' } : {}}>
           <NodeIcon size={15} />
@@ -108,11 +123,11 @@ export default memo(({ data, isConnectable, selected }) => {
           <div className="node-name">{renderText(data.label || (kind === 'mcp' ? 'MCP Server' : 'Node'), data._highlight)}</div>
         </div>
       </div>
-      
+
       {/* Description removed from canvas node as requested (kept in sidebar/properties panel) */}
 
       {type === 'browser_navigate' && data.url && (
-        <div 
+        <div
           title={data.url}
           style={{
             marginTop: '6px',
@@ -159,16 +174,16 @@ export default memo(({ data, isConnectable, selected }) => {
             {data.mcpServer ? (data.mcpServer === 'excel' ? 'Excel MCP' : data.mcpServer) : 'Excel MCP'}
           </div>
           <div style={{ fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {data.mcpTool && data.mcpTool !== 'all' && data.mcpTool !== 'agent_tool_provider' 
+            {data.mcpTool && data.mcpTool !== 'all' && data.mcpTool !== 'agent_tool_provider'
               ? `Tool: ${data.mcpTool}`
               : <>
-                  <Icons.Zap size={10} />
-                  <span>LLM Tool Provider (All Tools)</span>
-                </>}
+                <Icons.Zap size={10} />
+                <span>LLM Tool Provider (All Tools)</span>
+              </>}
           </div>
         </div>
       )}
-      
+
       {kind === 'logic' ? (
         <>
           <Handle type="source" position={Position.Right} id="yes" className="handle-yes" isConnectable={isConnectable} />
@@ -177,12 +192,9 @@ export default memo(({ data, isConnectable, selected }) => {
           <span className="port-label no">no</span>
         </>
       ) : type !== 'end' ? (
-        <>
-          <Handle id="out" type="source" position={Position.Right} isConnectable={isConnectable} />
-          <Handle id="out_target" type="target" position={Position.Right} isConnectable={isConnectable} style={{ opacity: 0 }} />
-        </>
+        <Handle id="out" type="source" position={Position.Right} isConnectable={isConnectable} />
       ) : null}
-      
+
       {/* Running/Status Indicators overlay */}
       {runStatus?.status === 'running' && (
         <div style={{ position: 'absolute', top: -10, right: -10 }}>

@@ -43,6 +43,110 @@ app.post('/api/human-ask', (req, res) => {
   res.json({ success: true, message: 'Broadcasted to dashboard.' });
 });
 
+// ── Harness Agent & ConnectorService Proxy Endpoints ─────────────────────────
+const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8000';
+const HARNESS_CONNECTOR_URL = process.env.HARNESS_CONNECTOR_URL || 'http://127.0.0.1:5050';
+const axios = require('axios');
+
+async function harnessProxy(method, endpoint, data = null, timeout = 45000) {
+  try {
+    const url5050 = `${HARNESS_CONNECTOR_URL}${endpoint}`;
+    if (method === 'get') {
+      return await axios.get(url5050, { timeout });
+    } else {
+      return await axios.post(url5050, data, { timeout });
+    }
+  } catch (err5050) {
+    const url8000 = `${PYTHON_BACKEND_URL}${endpoint}`;
+    if (method === 'get') {
+      return await axios.get(url8000, { timeout });
+    } else {
+      return await axios.post(url8000, data, { timeout });
+    }
+  }
+}
+
+app.get('/api/harness/status', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/status', null, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/models', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/models', null, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/model', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/model', req.body, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  const http = require('http');
+  const proxyReq = http.request({
+    hostname: '127.0.0.1',
+    port: 5050,
+    path: '/harness/stream',
+    method: 'GET',
+    headers: req.headers
+  }, (proxyRes) => {
+    proxyRes.pipe(res);
+  });
+
+  proxyReq.on('error', (err) => {
+    res.write(`data: ${JSON.stringify({ type: 'heartbeat' })}\n\n`);
+    res.end();
+  });
+
+  req.on('close', () => {
+    proxyReq.destroy();
+  });
+});
+
+app.post('/api/harness/chat', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/chat', req.body, 60000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/approval', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/approval', req.body, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/hitl/pending', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/hitl/pending', null, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
 // Protected routes requiring 7-day trial or active license
 app.use('/api', licenseGuard, executionRoute);
 app.use('/api', licenseGuard, workflowRoute);
@@ -50,10 +154,21 @@ app.use('/webhook', workflowRoute);
 app.use('/api', licenseGuard, mcpRoutes);
 
 
-// Serve Frontend
-app.use(express.static(path.join(__dirname, '../../AgentDashboard/dist')));
-app.get('/{*splat}', (req, res) => {
-  res.sendFile(path.join(__dirname, '../../AgentDashboard/dist/index.html'));
+// Serve Frontend - support both development and production layouts
+const dashboardDist = path.join(__dirname, '../../AgentDashboard/dist');
+const dashboardDistAlt = path.join(__dirname, '../../../apps/AgentDashboard/dist');
+const frontendPath = require('fs').existsSync(dashboardDist) ? dashboardDist : dashboardDistAlt;
+
+console.log('[Backend] Serving frontend from:', frontendPath);
+app.use(express.static(frontendPath));
+
+// SPA fallback - serve index.html for all non-API routes
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api') && !req.path.startsWith('/webhook')) {
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  } else {
+    next();
+  }
 });
 
 server.listen(PORT, () => {

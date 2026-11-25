@@ -129,6 +129,58 @@ export function InteractiveDashboardPreview() {
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [view, setView] = useState<"canvas" | "line">("canvas");
+  const [aiMessage, setAiMessage] = useState("");
+  const [aiEvents, setAiEvents] = useState<Array<{ type: string; data: Record<string, unknown> }>>([]);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [hitlPending, setHitlPending] = useState<Array<Record<string, unknown>>>([]);
+
+  const refreshHitl = async () => {
+    try {
+      const response = await fetch("/api/harness/hitl/pending");
+      if (!response.ok) return;
+      const payload = await response.json();
+      setHitlPending(payload.pending || []);
+    } catch {
+      setHitlPending([]);
+    }
+  };
+
+  const sendHarnessMessage = async () => {
+    const message = aiMessage.trim();
+    if (!message || aiRunning) return;
+    setAiRunning(true);
+    setAiEvents((events) => [...events, { type: "message", data: { role: "user", content: message } }]);
+    setAiMessage("");
+    try {
+      const response = await fetch("/api/harness/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const payload = await response.json();
+      setAiEvents((events) => [
+        ...events,
+        ...(payload.events || []).map((event: { type: string; data: Record<string, unknown> }) => event),
+      ]);
+    } catch (error) {
+      setAiEvents((events) => [
+        ...events,
+        { type: "error", data: { message: error instanceof Error ? error.message : "Harness connection failed" } },
+      ]);
+    } finally {
+      setAiRunning(false);
+      await refreshHitl();
+    }
+  };
+
+  const resolveHitl = async (actionId: string, decision: boolean) => {
+    await fetch("/api/harness/approval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actionId, decision }),
+    });
+    await refreshHitl();
+  };
 
   const run = () => {
     if (isRunning) return;
@@ -242,9 +294,14 @@ export function InteractiveDashboardPreview() {
                   </button>
                 ))}
               </div>
-              <div className="flex flex-col items-center gap-1 text-[9px] text-muted-foreground font-mono">
-                <Sparkles className="h-4 w-4 text-sky-400" /> Agent
-              </div>
+              <button
+                onClick={() => { setNav("chatgpt"); setDrawerOpen(true); void refreshHitl(); }}
+                className={`flex w-14 flex-col items-center gap-1 px-1 py-2 text-[9px] font-mono transition-colors ${
+                  nav === "chatgpt" ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="h-4 w-4 text-sky-400" /> AI Agent
+              </button>
             </div>
 
             {/* Drawer */}
@@ -338,11 +395,63 @@ export function InteractiveDashboardPreview() {
                   </div>
                 )}
 
-                {(nav === "plugins" || nav === "settings" || nav === "chatgpt") && (
+                {nav === "plugins" && (
                   <div className="p-4 text-[11px] text-muted-foreground font-mono leading-relaxed">
-                    {nav === "plugins" && "Extend Hyperflow with community plugins & custom runtime agents."}
-                    {nav === "settings" && "Workspace, OAuth2 tokens, Keycloak credentials and high-throughput runner settings."}
-                    {nav === "chatgpt" && "Autonomous assistant agent directly attached to inspect and build workflows."}
+                    Extend Hyperflow with community plugins & custom runtime agents.
+                  </div>
+                )}
+                {nav === "settings" && (
+                  <div className="p-4 text-[11px] text-muted-foreground font-mono leading-relaxed">
+                    Workspace, OAuth2 tokens, Keycloak credentials and high-throughput runner settings.
+                  </div>
+                )}
+                {nav === "chatgpt" && (
+                  <div className="flex min-h-0 flex-1 flex-col p-3 font-sans">
+                    <div className="mb-2 flex items-center justify-between">
+                      <div>
+                        <div className="text-[11px] font-bold">Hyperflow AI Harness</div>
+                        <div className="text-[9px] text-emerald-500">ConnectorService connected</div>
+                      </div>
+                      <Sparkles className="h-4 w-4 text-sky-400" />
+                    </div>
+                    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+                      {aiEvents.map((event, index) => (
+                        <div key={index} className="border bg-background p-2 text-[10px] leading-relaxed">
+                          <div className="mb-1 font-mono text-[9px] font-bold uppercase text-muted-foreground">{event.type}</div>
+                          {typeof event.data.content === "string"
+                            ? event.data.content
+                            : typeof event.data.summary === "string"
+                              ? event.data.summary
+                              : typeof event.data.message === "string"
+                                ? event.data.message
+                                : typeof event.data.text === "string"
+                                  ? event.data.text
+                                  : JSON.stringify(event.data)}
+                        </div>
+                      ))}
+                      {hitlPending.map((action, index) => (
+                        <div key={String(action.id || index)} className="border border-amber-400/60 bg-amber-400/5 p-2">
+                          <div className="text-[10px] font-bold">HITL approval</div>
+                          <div className="mt-1 text-[9px] text-muted-foreground">{String(action.title || "Approve tool action")}</div>
+                          <div className="mt-2 flex gap-2">
+                            <button onClick={() => resolveHitl(String(action.id), true)} className="flex-1 bg-emerald-500 py-1 text-[9px] font-bold text-white">Approve</button>
+                            <button onClick={() => resolveHitl(String(action.id), false)} className="flex-1 border py-1 text-[9px] font-bold">Reject</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        value={aiMessage}
+                        onChange={(event) => setAiMessage(event.target.value)}
+                        onKeyDown={(event) => { if (event.key === "Enter") void sendHarnessMessage(); }}
+                        placeholder="Ask the harness..."
+                        className="min-w-0 flex-1 border bg-background px-2 py-2 text-[10px] outline-none"
+                      />
+                      <button onClick={sendHarnessMessage} disabled={aiRunning} className="border px-2 text-sky-400">
+                        <Send className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

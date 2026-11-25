@@ -1,0 +1,1700 @@
+[BrowserAutomation](directory;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation)  bro now kya kaar naa bro yahape saab mixup ho gaya hai so what i want make proper classses and objects and in proper folders also bro kya hota hai webpage content naa bro boht sare componants hote hai bro so sabkeliye kar bro by id by class by any other atrinbute properly hona chaiye fir kya karna hai tumhi ki take the optimized one also bro mera main aim ye hai ki create all the posssible browser actions all the possible here saab rakho bro and proper classes and all bana dont hardcode anything in [in_place_recovery.py](file;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation/in_place_recovery.py) [main.py](file;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation/main.py) [session_manager.py](file;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation/session_manager.py) [providers](directory;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation/providers) [AgenticBrowser](directory;file:///f%3A/Hyperflow/engine/Core/actions/AgenticBrowser) bro u can use other providers as well okkk no issue but waht i want is  samzaa naa but waht i want foe each type of action u need to create the seperate folder in broser automation ke actions bro also muze kya chaiye naa bro me jo bhi perform karunga action toh uska playwright ka code design hojana chaiye bro complete aise banana hai bro [BrowserAutomation](directory;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation) [Core](directory;file:///f%3A/Hyperflow/engine/Core) [Backend](directory;file:///f%3A/Hyperflow/Backend) [AgentDashboard](directory;file:///f%3A/Hyperflow/apps/AgentDashboard) [AgentDashboard](directory;file:///f%3A/Hyperflow/apps/AgentDashboard) [ElementPickerExtension](directory;file:///f%3A/Hyperflow/apps/ElementPickerExtension)  make this extension enhancesment as it can give more information and u can deeply add more more everythign all the tools also add those tools in the frontend also so i can use it bro 
+
+
+
+
+
+ek bipass authentication ka option de so that i can test it without authentication also remove that pricing wala black wala screens bro jisme pricing ata tha naa woh hatado bro please black wala themes bro okk [AgentDashboard](directory;file:///f%3A/Hyperflow/apps/AgentDashboard) yahase  also bro if i used codegen toh woh record hoga bro without recording i want to genrate the complete playwright code bro okk and nicely u have made the folders okk but now each provider like provider and selenium unko alag folders me raoho bro sepeate hoga na isliye and bro new files banne ke baad old ko delete kardo in the actions folder[actions](directory;file:///f%3A/Hyperflow/engine/Core/actions/BrowserAutomation/actions) 
+
+
+
+
+bro see the images now waht i want naa bro ek aur icon daal ai wala bro usme naa ye harness ko connect karde bro and there give all the context as well okkk [ConnectorService](directory;file:///f%3A/Hyperflow/services/ConnectorService) ye connector service harness agent ko connect karegi with the hyperflow [AgentDashboard](directory;file:///f%3A/Hyperflow/apps/AgentDashboard) [engine](directory;file:///f%3A/Hyperflow/engine)  and see the image waise actions HITL and theme and text and alll proper waise show hona chaiye bron ek mast saa agent hoga okkkk bro sidebar me daal AI wala thing bro  toh woh chalega open hoga ttoh 
+
+
+
+import argparse
+
+from . import commands
+from . import compact
+from . import history
+from . import session
+from .context import reminder
+from .llm import SYSTEM_PROMPT, call_llm
+from . import sandbox
+from .todos import active_form
+from .tools import execute
+from .ui import ui
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", action="store_true", help="continue the last session")
+    parser.add_argument("--debug", action="store_true", help="show the raw model response")
+    cli = parser.parse_args()
+
+    ui.banner(sandbox.name())
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if cli.resume:
+        saved = session.all_sessions()
+        if saved:
+            messages = session.open_session(saved[0]["id"])
+            history.strip(messages)
+            ui.resumed(messages)
+            ui.replay(messages)
+
+    while True:
+        user_input = ui.ask()
+        if not user_input:
+            break
+
+        if user_input.startswith("/"):
+            messages = commands.handle(user_input, messages)
+            session.save(messages)
+            continue
+
+        messages.append({"role": "user", "content": user_input})
+
+        while True:
+            injection = reminder()
+            ui.injection(injection["content"])
+
+            if history.fit(messages):
+                ui.note("dropped old tool output to make this request fit")
+
+            with ui.working(active_form()):
+                message, usage = call_llm(messages + [injection])
+
+            messages.append(message.model_dump(exclude_none=True))
+            session.save(messages)
+            ui.usage(usage)
+
+            if cli.debug:
+                ui.debug(message.model_dump(exclude_none=True))
+
+            if message.content:
+                ui.agent(message.content)
+
+            if not message.tool_calls:
+                break
+
+            for tool_call in message.tool_calls:
+                args, result = execute(tool_call)
+                ui.tool(tool_call.function.name, args, result)
+
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": result,
+                })
+                session.save(messages)
+
+        history.sweep()   # the turn is over: bin its temp files
+        history.strip(messages)  # ...and shrink the tool output it produced
+
+        if compact.needed(usage):
+            messages = commands.compact(messages)
+
+    ui.summary()
+
+
+if __name__ == "__main__":
+    main()"""Slash commands. Anything typed starting with / lands here."""
+
+from . import compact as compaction
+from . import sandbox
+from . import session
+from .ui import ui
+
+COMMANDS = {
+    "/rewind": "jump back to an earlier point in this chat",
+    "/sessions": "open a past chat",
+    "/compact": "summarise the history so far and free up the context window",
+}
+
+
+def preview(message):
+    if message.get("tool_calls"):
+        return "-> " + message["tool_calls"][0]["function"]["name"]
+    return " ".join(str(message.get("content") or "").split())[:70]
+
+
+def redraw(messages, label):
+    """The screen no longer matches the history, so wipe it and draw again."""
+    ui.clear()
+    ui.banner(sandbox.name())
+    ui.resumed(messages, label)
+    ui.replay(messages)
+    return messages
+
+
+def rewind(messages):
+    rows = [f"{m['role']:<9} {preview(m)}" for m in messages]
+    choice = ui.pick("rewind to", rows)
+    if choice is None:
+        return messages
+    session.rewind_to(choice + 1)
+    return redraw(messages[: choice + 1], "rewound")
+
+
+def sessions(messages):
+    saved = session.all_sessions()
+    if not saved:
+        ui.note("no saved chats yet")
+        return messages
+    rows = [f"{s['id']}  {s['title']}" for s in saved]
+    choice = ui.pick("open chat", rows)
+    if choice is None:
+        return messages
+
+    return redraw(session.open_session(saved[choice]["id"]), "opened")
+
+
+def compact(messages):
+    before = len(messages)
+    try:
+        with ui.working("compacting"):
+            compacted = compaction.compact(messages)
+    except Exception as failure:  # noqa: BLE001
+        # Compaction is one more API call, and it fires when the window is
+        # nearly full - the worst moment to lose the session over a rate limit.
+        ui.note(f"compaction failed ({type(failure).__name__}); transcript kept as is")
+        return messages
+    if len(compacted) == before:
+        ui.note("nothing old enough to compact yet")
+        return messages
+    session.compacted(compacted)
+    ui.compacted(before, compacted)
+    return compacted
+
+
+def handle(command, messages):
+    if command == "/compact":
+        return compact(messages)
+    if command == "/rewind":
+        return rewind(messages)
+    if command == "/sessions":
+        return sessions(messages)
+    ui.note("\n".join(f"{name}  -  {help}" for name, help in COMMANDS.items()))
+    return messages"""The compaction agent.
+
+A second agent with one job: read a transcript that has grown too big and
+write the handoff note a fresh agent would need to carry on.
+
+The result replaces the messages it summarised, so this is the only place in
+the codebase that throws information away for good. It runs rarely and cuts
+deep - trimming just enough to fit would put us back over the line next turn,
+and every trim costs the whole prompt cache.
+"""
+
+from . import config
+from .history import estimate, strip
+from .llm import client
+
+SYSTEM_PROMPT = """
+You are compacting the transcript of a coding session. The session is out of
+context window. Write the handoff note that lets a fresh agent pick the work up
+without re-reading anything.
+
+Use these sections, in this order. Skip any that would be empty.
+
+## Goal
+What the user asked for. Quote them where the exact wording matters.
+
+## What happened
+Decisions taken and the reasoning behind them. Include approaches that were
+tried and abandoned, and why - those are the expensive lessons, and an agent
+without them will try the same dead end again.
+
+## Files
+Every file touched: path, and what changed in it.
+
+## State
+What works, what is broken, what was left half-finished.
+
+## Next
+The immediate next step.
+
+Rules:
+- Be specific. Real paths, function names, error text, exact commands.
+- Keep anything the user explicitly asked for, corrected, or rejected.
+- Never invent progress. If something was not finished, say it was not.
+- No preamble and no sign-off. Start at the first heading.
+"""
+
+HANDOFF = """<summary>
+Everything before this point has been compacted out of the context window to
+free up room. This is the record of it - treat it as your own memory of the
+work so far, not as something the user told you.
+
+{summary}
+</summary>"""
+
+def needed(usage):
+    """Has the last request grown past the point where we rebuild?"""
+    return usage["prompt_tokens"] > config.CONTEXT_WINDOW * config.COMPACT_AT
+
+
+ROLES = {"user": "USER", "assistant": "ASSISTANT", "tool": "TOOL RESULT"}
+
+
+def render(messages):
+    """Flatten the transcript into something the summariser can read."""
+    lines = []
+    for message in messages:
+        if message["role"] == "system":
+            continue
+
+        content = message.get("content") or ""
+        for call in message.get("tool_calls") or []:
+            function = call["function"]
+            content += f"\n[called {function['name']}: {function['arguments']}]"
+
+        lines.append(f"{ROLES.get(message['role'], message['role'])}: {content}")
+    return "\n\n".join(lines)
+
+
+def summarize(messages):
+    """One LLM call, no tools. Returns the handoff note."""
+    response = client.chat.completions.create(
+        model=config.MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": render(messages)},
+        ],
+    )
+    return response.choices[0].message.content
+
+
+def safe_boundary(messages, start):
+    """First index at or after `start` where cutting cannot orphan a tool call.
+
+    A tool result has to keep the assistant message that asked for it, so the
+    only safe cut points are the messages that open a fresh exchange.
+    """
+    for index in range(max(start, 1), len(messages)):
+        previous = messages[index - 1]
+        if messages[index]["role"] == "tool" or previous.get("tool_calls"):
+            continue
+        return index
+    return len(messages)
+
+
+def tail_start(messages, budget):
+    """Walk back from the end, taking messages until the tail fills `budget`."""
+    total = 0
+    for index in range(len(messages) - 1, 0, -1):
+        total += estimate([messages[index]])
+        if total > budget:
+            return safe_boundary(messages, index)
+    return safe_boundary(messages, 1)
+
+
+def compact(messages):
+    """system + summary + a recent tail. The caller freezes what comes back."""
+    cut = tail_start(messages, config.CONTEXT_WINDOW * config.COMPACT_TO)
+    if cut <= 1:
+        return messages  # nothing old enough to be worth summarising
+
+    summary = summarize(messages[1:cut])
+    kept = [
+        messages[0],
+        {"role": "user", "content": HANDOFF.format(summary=summary)},
+        *messages[cut:],
+    ]
+
+    # Shrink the retained tail now, while we are already paying for a rebuilt
+    # prefix. Stripping is idempotent, so from here the frozen block is final
+    # and stays byte-identical - and cached - until the next compaction.
+    strip(kept)
+    return kept"""Settings: real environment variables first, then ~/.agents/env."""
+
+import os
+from pathlib import Path
+
+ENV_FILE = Path.home() / ".agents" / "env"
+
+if ENV_FILE.exists():
+    for line in ENV_FILE.read_text().splitlines():
+        if "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip())
+
+BASE_URL = os.environ["BASE_URL"]
+API_KEY = os.environ["API_KEY"]
+MODEL = os.environ.get("MODEL", "deepseek/deepseek-v4-flash")
+
+# How much room the model has, and how we spend it.
+CONTEXT_WINDOW = int(os.environ.get("CONTEXT_WINDOW", 128_000))
+COMPACT_AT = 0.85  # compact once the prompt crosses this much of the window
+COMPACT_TO = 0.35  # and cut back to this much, so it does not retrigger soon"""Late injection: a small block appended just before we send.
+
+It goes at the END of the message list so the stable prefix in front of it
+stays cached.
+"""
+
+import hashlib
+import subprocess
+from datetime import datetime
+
+from .todos import todos_prompt
+from pathlib import Path
+
+LABELS = {"M": "modified", "D": "deleted", "A": "added", "??": "new"}
+
+
+def git(command):
+    result = subprocess.run(
+        f"git {command}", shell=True, capture_output=True, text=True
+    )
+    return result.stdout
+
+
+def file_hash(path):
+    file = Path(path)
+    return hashlib.md5(file.read_bytes()).hexdigest() if file.is_file() else None
+
+
+def git_state():
+    """path -> (status, content hash) for every file git sees as changed."""
+    state = {}
+    for line in git("status --porcelain").splitlines():
+        path = line[3:]
+        state[path] = (line[:2].strip(), file_hash(path))
+    return state
+
+
+LAST_STATE = git_state()
+
+
+def file_changes():
+    """Files whose status or contents moved since the previous turn."""
+    global LAST_STATE
+    now = git_state()
+    changed = {p: v[0] for p, v in now.items() if LAST_STATE.get(p) != v}
+    LAST_STATE = now
+    return changed
+
+
+def changes_note():
+    changed = file_changes()
+    if not changed:
+        return ""
+    lines = [f"{LABELS.get(code, code)}: {path}" for path, code in changed.items()]
+    return (
+        "\n<system-reminder>\n"
+        "These files changed since your last turn. Read them again before "
+        "editing:\n" + "\n".join(lines) + "\n</system-reminder>"
+    )
+
+
+def todos_note():
+    plan = todos_prompt()
+    return f"\n<todos>\n{plan}\n</todos>" if plan else ""
+
+
+def reminder():
+    """The block we append to the messages on every turn."""
+    return {
+        "role": "user",
+        "content": (
+            "<env>\n"
+            f"time: {datetime.now():%Y-%m-%d %H:%M}\n"
+            f"git branch: {git('branch --show-current').strip() or '(detached)'}\n"
+            "</env>" + todos_note() + changes_note()
+        ),
+    }"""Keeping the transcript small enough to send.
+
+Three mechanisms, cheapest first. Only the first two live here; the expensive
+one is compact.py.
+
+1. cap    - a fresh tool result is trimmed and the full text parked in a temp
+            file the agent can page through. Free: the decision is made once,
+            when the result is created, so it never edits the prefix.
+2. strip  - once a turn is over, its tool results shrink to a stub. The edit
+            lands at the tail, right before the next user message, so the
+            cached prefix in front of it survives.
+3. drop   - a single request is still too big. Throw tool results away whole,
+            oldest first, until it fits.
+
+Everything here refuses to touch the locked prefix - the frozen
+system + summary + head that compaction leaves behind. That block has to stay
+byte-identical to stay cached.
+"""
+
+import json
+import tempfile
+from pathlib import Path
+
+from . import config
+
+CAP = 10_000  # chars of a fresh tool result the agent sees inline
+STUB = 300  # chars kept once the turn that produced it is over
+
+TRIMMED = "[output trimmed:"  # marker, so stripping twice is a no-op
+SUMMARY = "<summary>"  # marks the handoff note compaction leaves behind
+SPILLS = []  # temp files belonging to the current turn
+
+
+# ------------------------------------------------------------------- 1. cap
+
+
+def spill(text):
+    """Park the full output on disk for the rest of this turn."""
+    handle = tempfile.NamedTemporaryFile(
+        mode="w", prefix="neuralcode-", suffix=".txt", delete=False
+    )
+    handle.write(text)
+    handle.close()
+    SPILLS.append(Path(handle.name))
+    return handle.name
+
+
+def cap(text):
+    """Trim a fresh tool result, leaving a pointer to the whole thing."""
+    if len(text) <= CAP:
+        return text
+
+    try:
+        path = spill(text)
+    except OSError:
+        # No temp file (read-only /tmp, no space). Still better to trim and
+        # say so than to fail the tool call outright.
+        return text[:CAP] + f"\n\n{TRIMMED} {len(text) - CAP} chars cut and the rest could not be saved.]"
+    return (
+        text[:CAP] + f"\n\n{TRIMMED} {len(text) - CAP} of {len(text)} chars cut. "
+        f"The whole output is at {path} - page through it with "
+        "head, tail, sed -n or grep. It is deleted when this turn ends.]"
+    )
+
+
+def sweep():
+    """Delete this turn's temp files. Their paths die with the tool results."""
+    for path in SPILLS:
+        path.unlink(missing_ok=True)
+    SPILLS.clear()
+
+
+def locked(messages):
+    """Length of the frozen prefix - everything up to and including the newest
+    summary. Derived rather than remembered, so it stays correct across
+    /compact, /rewind and switching sessions."""
+    for index in range(len(messages) - 1, -1, -1):
+        if SUMMARY in (messages[index].get("content") or ""):
+            return index + 1
+    return 0
+
+
+# ----------------------------------------------------------------- 2. strip
+
+
+def strip(messages):
+    """Shrink every tool result that is no longer part of the live turn.
+
+    Called once a turn has finished, so by now "everything unlocked" and
+    "everything the model no longer needs in full" are the same set.
+    """
+    shrunk = 0
+    for message in messages[locked(messages):]:
+        content = message.get("content") or ""
+        if message["role"] != "tool" or TRIMMED in content or len(content) <= STUB:
+            continue
+
+        message["content"] = (
+            content[:STUB] + f"\n\n{TRIMMED} {len(content) - STUB} more chars. "
+            "Run the command again if you need them.]"
+        )
+        shrunk += 1
+    return shrunk
+
+
+# ------------------------------------------------------------------ 3. drop
+
+
+def estimate(messages):
+    """Rough token count. Good enough to decide whether to panic."""
+    return sum(len(json.dumps(m)) for m in messages) // 4
+
+
+def fit(messages):
+    """Last resort: discard whole tool results, oldest first, until it fits.
+
+    Returns how many went. Normally zero - cap and strip do the real work.
+    """
+    budget = config.CONTEXT_WINDOW * config.COMPACT_AT
+    dropped = 0
+    for message in messages[locked(messages):]:
+        if estimate(messages) <= budget:
+            break
+        if message["role"] == "tool" and TRIMMED not in (message.get("content") or ""):
+            message["content"] = f"{TRIMMED} dropped to fit the context window.]"
+            dropped += 1
+    return dropped"""Which tool calls need a human.
+
+The sandbox decides what is *possible*. These rules only decide what is worth
+interrupting you for - so read-only commands run silently, and the risky ones
+still stop and ask.
+"""
+
+from fnmatch import fnmatch
+from pathlib import Path
+
+PROJECT = Path.cwd().resolve()
+
+# Last matching rule wins, so put the catch-all first.
+BASH_RULES = {
+    "*": "ask",
+    # read-only: let them through
+    "ls*": "allow",
+    "pwd": "allow",
+    "cd *": "allow",
+    "echo *": "allow",
+    "sort*": "allow",
+    "uniq*": "allow",
+    "cut *": "allow",
+    "basename *": "allow",
+    "dirname *": "allow",
+    "date*": "allow",
+    "env": "allow",
+    "cat *": "allow",
+    "head *": "allow",
+    "tail *": "allow",
+    "wc *": "allow",
+    "file *": "allow",
+    "which *": "allow",
+    "grep *": "allow",
+    "rg *": "allow",
+    "find *": "allow",
+    "tree*": "allow",
+    "git status*": "allow",
+    "git diff*": "allow",
+    "git log*": "allow",
+    "git show*": "allow",
+    "git ls-files*": "allow",
+    "pytest*": "allow",
+    "python -m pytest*": "allow",
+    # risky: never, even if the user says yes
+    "rm *": "deny",
+    "sudo *": "deny",
+    "chmod *": "deny",
+    "chown *": "deny",
+    "curl *": "deny",
+    "wget *": "deny",
+    "git push*": "deny",
+    "git reset*": "deny",
+    "git clean*": "deny",
+}
+
+def split_command(command):
+    """Split a compound command on the separators that actually separate.
+
+    A naive split on | and ; also cuts inside quotes, so `rg "cap|max"` breaks
+    into fragments that match no rule and fall through to "ask". Anything
+    quoted or backslash-escaped is an argument, not a separator.
+    """
+    parts, current, quote = [], [], None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if quote:
+            current.append(char)
+            quote = None if char == quote else quote
+        elif char == "\\":
+            current.append(char)
+            index += 1
+            if index < len(command):
+                current.append(command[index])
+        elif char in "\"'":
+            quote = char
+            current.append(char)
+        elif char in "&|;":
+            parts.append("".join(current))
+            current = []
+            while index + 1 < len(command) and command[index + 1] in "&|":
+                index += 1
+        else:
+            current.append(char)
+        index += 1
+
+    parts.append("".join(current))
+    return [part.strip() for part in parts if part.strip()]
+
+
+def decide(command):
+    """Rate every part of a compound command; the strictest verdict wins."""
+    verdicts = []
+    for part in split_command(command):
+        action = "ask"
+        for pattern, rule in BASH_RULES.items():
+            if fnmatch(part, pattern):
+                action = rule
+        verdicts.append(action)
+
+    for strictest in ("deny", "ask"):
+        if strictest in verdicts:
+            return strictest
+    return "allow"
+
+
+def inside_project(path):
+    return PROJECT in Path(path).resolve().parents
+
+
+def check(name, args):
+    """Return (action, reason). Action is allow, ask or deny."""
+    if name == "bash":
+        return decide(args["command"]), f"run: {args['command']}"
+
+    if name in ("write_file", "str_replace") and not inside_project(args["path"]):
+        return "ask", f"{name} outside {PROJECT}: {args['path']}"
+
+    return "allow", Noneimport json
+import os
+
+from openai import OpenAI
+
+from . import config
+from .skills import skills_prompt
+from .tools import TOOLS, TOOL_SCHEMAS
+
+client = OpenAI(
+    base_url=config.BASE_URL,
+    api_key=config.API_KEY,
+)
+
+SYSTEM_PROMPT = f"""
+You are a coding agent. Your job is to code. Always code.
+Use the bash tool to inspect files.
+Use write_file to create files and str_replace to edit them.
+Answer back to the user once exploration is done.
+
+For any task that takes more than one step, call write_todos first and plan it
+out. Send the whole list every time you call it - it replaces the old one.
+Keep exactly one task in_progress, mark it done the moment it is finished, and
+move the next one to in_progress in the same call. Do not batch up completions
+at the end. Skip the tool entirely for single-step tasks; it is noise there.
+
+The current list is injected back to you every turn inside <todos> tags, so
+that block - not the transcript - is the truth about where you are.
+
+When you need to understand how something works - where a feature lives, how
+data flows, what calls what - send a task subagent instead of grepping your
+way there yourself. It explores in its own context window and hands you back
+just the findings, so the search does not fill yours. It cannot see this
+conversation, so write the question so it stands alone. Do all editing
+yourself; the subagent only reads.
+
+Long tool output is cut short, and the whole thing is written to a temp file
+whose path is given at the cut. Page through it with head, tail, sed -n or
+grep rather than asking for it again. That file only exists for the current
+turn, so read it now or re-run the command later.
+
+Your current working directory is: {os.getcwd()}
+
+You have skills available. Each one is a set of instructions for a task.
+If a skill matches what the user wants, call read_skill first and follow it.
+
+{skills_prompt()}
+"""
+
+
+def call_llm(messages, tools=None):
+    response = client.chat.completions.create(
+        model=config.MODEL,
+        messages=messages,
+        tools=tools or TOOL_SCHEMAS,
+    )
+
+    message = response.choices[0].message
+
+    completion_details = response.usage.completion_tokens_details
+    prompt_details = response.usage.prompt_tokens_details
+
+    usage = {
+        "prompt_tokens": response.usage.prompt_tokens,
+        "completion_tokens": response.usage.completion_tokens,
+        "reasoning_tokens": getattr(completion_details, "reasoning_tokens", None),
+        "cached_tokens": getattr(prompt_details, "cached_tokens", None),
+    }
+
+    return message, usage
+
+
+if __name__ == "__main__":
+    user_input = input("Enter your prompt> ")
+
+    message, usage = call_llm([
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_input},
+    ])
+
+    print("\nAgent: ", message.content, "\n")
+
+    if message.tool_calls:
+        tool_call = message.tool_calls[0]
+        args = json.loads(tool_call.function.arguments)
+        result = TOOLS[tool_call.function.name](**args)
+        print("Tool: ", tool_call.function.name, args)
+        print(result, "\n")
+
+    print(usage)"""The input line.
+
+`input()` cannot edit a line that has wrapped past the screen width - the
+terminal owns the wrapping and readline cannot see it. prompt_toolkit redraws
+the line itself, so deleting, word jumps and history all keep working once the
+text is longer than the screen.
+"""
+
+from pathlib import Path
+
+from prompt_toolkit import PromptSession
+from prompt_toolkit.formatted_text import HTML
+from prompt_toolkit.history import FileHistory
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.styles import Style
+
+HISTORY = Path.home() / ".agents" / "history"
+
+STYLE = Style.from_dict({"prompt": "bold #9ece6a"})
+
+bindings = KeyBindings()
+
+
+# macOS sends option-arrow as escape then arrow. Terminals configured to send
+# option as meta emit alt-b / alt-f instead, which prompt_toolkit binds itself.
+@bindings.add("escape", "left")
+def _word_left(event):
+    document = event.current_buffer.document
+    event.current_buffer.cursor_position += (
+        document.find_previous_word_beginning(count=1) or 0
+    )
+
+
+@bindings.add("escape", "right")
+def _word_right(event):
+    document = event.current_buffer.document
+    event.current_buffer.cursor_position += (
+        document.find_next_word_ending(count=1) or 0
+    )
+
+
+@bindings.add("escape", "enter")
+def _newline(event):
+    """Option-enter starts a new line instead of sending the message."""
+    event.current_buffer.insert_text("\n")
+
+
+SESSION = None
+
+
+def read(prompt="> "):
+    """Read one message. Raises EOFError on ctrl-d, like input() does."""
+    global SESSION
+    if SESSION is None:
+        HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        SESSION = PromptSession(
+            history=FileHistory(str(HISTORY)),
+            key_bindings=bindings,
+            style=STYLE,
+        )
+    return SESSION.prompt(HTML(f"<prompt>{prompt}</prompt>"))"""Kernel-enforced limits on what bash can touch.
+
+One policy - read anything, write only inside the project, no network - and a
+different enforcement mechanism per OS. The idea ports; the mechanism never does.
+
+The macOS profile is adapted from openai/codex (Apache-2.0), simplified.
+https://github.com/openai/codex
+"""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PROJECT = Path.cwd().resolve()
+
+PROFILE = f"""(version 1)
+(deny default)
+(allow process-exec process-fork signal)
+(allow file-read*)
+(allow sysctl-read)
+(deny network*)
+(allow file-write* (subpath "{PROJECT}") (literal "/dev/null"))
+(deny file-write* (subpath "{PROJECT}/.git"))
+"""
+
+
+def wrap(command):
+    """Wrap a shell command in an OS sandbox. None means we have no sandbox."""
+    if sys.platform == "darwin":
+        profile = Path(tempfile.gettempdir()) / "neuralcode.sb"
+        profile.write_text(PROFILE)
+        return ["sandbox-exec", "-f", str(profile), "/bin/sh", "-c", command]
+
+    if sys.platform.startswith("linux") and shutil.which("bwrap"):
+        return [
+            "bwrap",
+            "--ro-bind", "/", "/",
+            "--bind", str(PROJECT), str(PROJECT),
+            "--dev", "/dev", "--proc", "/proc",
+            "--unshare-net", "--die-with-parent",
+            "/bin/sh", "-c", command,
+        ]
+
+    return None  # Windows, or Linux without bubblewrap
+
+
+def name():
+    if sys.platform == "darwin":
+        return "seatbelt"
+    if sys.platform.startswith("linux") and shutil.which("bwrap"):
+        return "bubblewrap"
+    return "none"
+
+
+def run(command, timeout=60):
+    """Run a command, sandboxed when the OS lets us."""
+    sandboxed = wrap(command)
+    return subprocess.run(
+        sandboxed or command,
+        shell=sandboxed is None,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )"""Transcripts on disk. One JSONL file per chat."""
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+PROJECT = str(Path.cwd().resolve()).replace("/", "-")
+SESSION_DIR = Path.home() / ".agents" / "sessions" / PROJECT
+CURRENT = datetime.now().strftime("%Y%m%d-%H%M%S")
+WRITTEN = 0  # how many messages are already on disk
+
+
+def path_for(session_id):
+    return SESSION_DIR / f"{session_id}.jsonl"
+
+
+def save(messages):
+    """Append what is new. Never rewrite what is already on disk."""
+    global WRITTEN
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
+    with path_for(CURRENT).open("a") as f:
+        for message in messages[WRITTEN:]:
+            f.write(json.dumps(message) + "\n")
+    WRITTEN = len(messages)
+
+
+def rewind_to(count):
+    """Record a rewind as an entry, so the old messages stay in the file."""
+    global WRITTEN
+    with path_for(CURRENT).open("a") as f:
+        f.write(json.dumps({"rewind_to": count}) + "\n")
+    WRITTEN = count
+
+
+def compacted(messages):
+    """Compaction rewrites history, so record the result and start from it."""
+    global WRITTEN
+    with path_for(CURRENT).open("a") as f:
+        f.write(json.dumps({"compacted": messages}) + "\n")
+    WRITTEN = len(messages)
+
+
+def load(session_id):
+    """Replay the log: messages accumulate, rewinds cut them back."""
+    messages = []
+    for line in path_for(session_id).read_text().splitlines():
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            # A half-written last line, usually from a kill mid-save. Skipping
+            # it costs one message; raising would break /sessions for every
+            # chat in the project, because listing them all calls load().
+            continue
+        if "rewind_to" in entry:
+            del messages[entry["rewind_to"]:]
+        elif "compacted" in entry:
+            messages = list(entry["compacted"])
+        else:
+            messages.append(entry)
+    return messages
+
+
+def open_session(session_id):
+    """Switch to a past chat and become it."""
+    global CURRENT, WRITTEN
+    CURRENT = session_id
+    messages = load(session_id)
+    WRITTEN = len(messages)
+    return messages
+
+
+def title(messages):
+    for message in messages:
+        if message["role"] == "user":
+            return " ".join(str(message.get("content") or "").split())[:60]
+    return "(empty)"
+
+
+def all_sessions():
+    """Newest first."""
+    if not SESSION_DIR.exists():
+        return []
+    files = sorted(
+        SESSION_DIR.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
+    return [{"id": p.stem, "title": title(load(p.stem))} for p in files]from pathlib import Path
+
+import yaml
+
+SKILL_DIRS = [
+    Path.cwd() / ".agents" / "skills",
+    Path.home() / ".agents" / "skills",
+]
+
+
+def find_skills():
+    """Map each skill name to its description and SKILL.md path."""
+    skills = {}
+    for directory in SKILL_DIRS:
+        for path in sorted(directory.glob("*/SKILL.md")):
+            _, frontmatter, _ = path.read_text().split("---", 2)
+            meta = yaml.safe_load(frontmatter)
+            description = " ".join(meta["description"].split())
+            skills[meta["name"]] = {"description": description, "path": path}
+    return skills
+
+
+SKILLS = find_skills()
+
+
+def skills_prompt():
+    return "\n".join(f"- {name}: {s['description']}" for name, s in SKILLS.items())
+
+
+def read_skill(name: str) -> str:
+    """Open a skill and return its full instructions."""
+    if name not in SKILLS:
+        return f"No skill named '{name}'."
+    return SKILLS[name]["path"].read_text()"""Subagents: exploration that happens somewhere else.
+
+A subagent is a whole agent loop with its own message list. That list is never
+shown to the main agent and never outlives the call - the only thing that
+crosses back is the final report.
+
+That is the entire point, and it is compact.py's idea from the other end.
+Exploring a repo burns tens of thousands of tokens of tool output to produce a
+few hundred tokens of answer. compact.py throws context away after it has been
+spent; a subagent spends it somewhere that gets thrown away by design, so the
+main transcript never pays for the difference at all.
+
+Four rules, and the code below is really just these:
+
+  1. it starts from an empty history          (no memory of anything)
+  2. it holds every tool but two              (no recursion, no touching the plan)
+  3. it runs the same loop as the main agent  (nothing special happens here)
+  4. only its last message comes back         (the rest is discarded)
+"""
+
+import os
+
+MAX_TURNS = 12  # a runaway explorer is worse than a missing answer
+
+
+# --- rule 2 -----------------------------------------------------------------
+# `task` would let a subagent spawn subagents, forever. `write_todos` writes to
+# a module global that belongs to the main agent's plan, and this one is a
+# guest in someone else's session. Everything else it gets.
+#
+# Note this is a *structural* guarantee - those tools are simply not in the
+# list it is offered, so it cannot call them. The "do not edit files" rule in
+# the prompt below is only asking nicely. To make that one structural too, add
+# write_file and str_replace to this set.
+WITHHELD = {"task", "write_todos", "str_replace", "write"}
+
+
+SYSTEM_PROMPT = f"""
+You are an exploration subagent. You were given one question by a lead agent
+and you answer it. That is the whole job.
+
+You cannot see the conversation that spawned you, and the lead agent cannot
+see anything you do here. Only your final message crosses back, so it has to
+stand on its own.
+
+You are working in {os.getcwd()}. Search inside it. Never search from / or
+from the home directory - that scans the whole machine and will time out.
+
+How to work:
+- Use bash, read_file and read_skill to find out what is actually true.
+  Prefer rg, grep and find to guess at where things live.
+- You are here to read and report, not to change anything. Do not write or
+  edit files, and do not run commands with side effects.
+- Search in batches. Several greps in one turn beats one grep per turn.
+- Stop as soon as you can answer. Do not keep looking to be thorough.
+
+Your final message is the entire report, and it is the only thing that costs
+the lead agent anything - so keep it short. Aim for under 150 words. Findings
+only: file paths with line numbers, names, values. No preamble, no restating
+the question, no long code blocks - cite the path and line and let the lead
+agent open it. Say plainly what you could not find; a gap is useful, a guess
+is not.
+"""
+
+
+def toolset():
+    """Every tool except the ones a guest should not hold."""
+    from .tools import TOOL_SCHEMAS
+
+    return [s for s in TOOL_SCHEMAS if s["function"]["name"] not in WITHHELD]
+
+
+def task(description: str) -> str:
+    """Run a fresh agent on one question and return only its final answer."""
+    # Imported inside the function, not at the top: llm imports tools, and
+    # tools imports us, so importing them up there would close the circle.
+    from .history import fit
+    from .llm import call_llm
+    from .tools import execute
+    from .ui import ui
+
+    # --- rule 1 ---
+    # Two messages. Not a copy of the caller's transcript, not a trimmed
+    # version of it, and not whatever the last subagent left behind - this
+    # list is born here and dies at the return statement.
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": description},
+    ]
+    ui.subagent(description)
+
+    report = None  # newest thing it has said, kept in case we run out of turns
+
+    # --- rule 3 ---
+    # Compare this with the inner loop in agent.py: call, append, run the
+    # tools, append, repeat. A subagent is not a new kind of thing. It is the
+    # loop you already have, pointed at a different list of messages.
+    for _ in range(MAX_TURNS):
+        fit(messages)  # its context can overflow too, and nobody compacts it
+
+        with ui.working("subagent exploring"):
+            message, usage = call_llm(messages, tools=toolset())
+
+        messages.append(message.model_dump(exclude_none=True))
+        ui.usage(usage)
+        report = message.content or report
+
+        # --- rule 4 ---
+        # No tool calls means it has stopped looking and started answering.
+        # `messages` goes out of scope on this line - every tool result it
+        # gathered, every path it explored, all of it. One string comes back.
+        if not message.tool_calls:
+            return report or "(the subagent came back with nothing)"
+
+        for tool_call in message.tool_calls:
+            # The same executor the main loop uses, so the same permission
+            # rules and the same sandbox apply. A subagent is a second caller,
+            # not a privileged one - it is not a way around any of that.
+            args, result = execute(tool_call)
+            ui.tool(tool_call.function.name, args, result, nested=True)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": result,
+            })
+
+    # Out of turns. Hand back whatever it last managed to say rather than
+    # nothing at all - a partial finding still beats making the lead agent
+    # start the whole search again from scratch.
+    if report:
+        return (
+            f"(stopped after {MAX_TURNS} turns, before finishing. Partial "
+            f"findings below - narrow the question and ask again.)\n\n{report}"
+        )
+    return f"(stopped after {MAX_TURNS} turns with nothing to report.)"
+
+
+TASK_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "task",
+        "description": (
+            "Hand a self-contained exploration question to a fresh agent that "
+            "has its own context window, and get back its findings. Use this "
+            "to learn how the codebase works - tracing behaviour, locating "
+            "where something is implemented, surveying files - so the search "
+            "costs you one answer instead of dozens of tool results. It cannot "
+            "see this conversation, so include every detail it needs. It reads "
+            "and reports; it never edits. Do your own editing."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "description": (
+                        "The question, written to stand alone: what to find "
+                        "out, where to start looking, and what the answer "
+                        "should contain."
+                    ),
+                }
+            },
+            "required": ["description"],
+        },
+    },
+}"""The plan. Lives here, not in the transcript, and is re-injected every turn."""
+
+MARKS = {"pending": "[ ]", "in_progress": "[~]", "done": "[x]"}
+
+TODOS = []  # [{"content": ..., "activeForm": ..., "status": ...}]
+
+
+def write_todos(todos):
+    """Replace the whole list. Exactly one task may be in_progress."""
+    active = [t for t in todos if t["status"] == "in_progress"]
+    if len(active) > 1:
+        return f"Error: {len(active)} tasks are in_progress. Only one may be."
+
+    TODOS[:] = todos
+    return todos_prompt() or "Todo list cleared."
+
+
+def todos_prompt():
+    return "\n".join(f"{MARKS[t['status']]} {t['content']}" for t in TODOS)
+
+
+def active_form():
+    """What the agent is doing right now, for the spinner."""
+    for todo in TODOS:
+        if todo["status"] == "in_progress":
+            return todo["activeForm"]
+    return "thinking"
+
+
+TODO_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "write_todos",
+        "description": (
+            "Record the plan for a multi-step task. Send the whole list every "
+            "time. Keep exactly one task in_progress and update it as you go."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "todos": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "content": {
+                                "type": "string",
+                                "description": "The task, imperative: 'Fix the parser'",
+                            },
+                            "activeForm": {
+                                "type": "string",
+                                "description": "Present continuous: 'Fixing the parser'",
+                            },
+                            "status": {
+                                "type": "string",
+                                "enum": ["pending", "in_progress", "done"],
+                            },
+                        },
+                        "required": ["content", "activeForm", "status"],
+                    },
+                }
+            },
+            "required": ["todos"],
+        },
+    },
+}import json
+import subprocess
+
+from . import history
+from . import sandbox
+from .permissions import check
+from .subagent import TASK_SCHEMA, task
+from .skills import read_skill
+from .todos import TODO_SCHEMA, write_todos
+
+
+def bash(command: str) -> str:
+    """Run a shell command and return its combined stdout and stderr."""
+    try:
+        result = sandbox.run(command)
+    except subprocess.TimeoutExpired as expired:
+        # Hand the failure back as a result. A slow command is the model's
+        # problem to work around, not a reason to take the session down.
+        return (
+            f"Timed out after {expired.timeout}s and was killed. "
+            "Narrow it down - search inside the working directory rather than /."
+        )
+    return history.cap((result.stdout + result.stderr) or "(no output)")
+
+
+def read_file(path: str) -> str:
+    """Read a file and return its contents."""
+    with open(path) as f:
+        return history.cap(f.read())
+
+
+def write_file(path: str, content: str) -> str:
+    """Create a file, or overwrite it if it already exists."""
+    with open(path, "w") as f:
+        f.write(content)
+    return f"Wrote {path}"
+
+
+def str_replace(path, old_str, new_str, allow_multi_edit=False):
+    """Swap exact text in a file. old_str must match exactly once."""
+    with open(path) as f:
+        content = f.read()
+
+    count = content.count(old_str)
+    if count == 0:
+        return f"Error: old_str was not found in {path}"
+    if count > 1 and not allow_multi_edit:
+        return (
+            f"Error: old_str matches {count} times in {path}. "
+            "Add surrounding lines to make it unique, "
+            "or set allow_multi_edit to replace them all."
+        )
+
+    with open(path, "w") as f:
+        f.write(content.replace(old_str, new_str))
+    return f"Replaced {count} match(es) in {path}"
+
+
+def execute(tool_call):
+    """Run one tool call through the permission layer.
+
+    Shared by the main loop and by subagents, so a subagent is fenced in by
+    exactly the same rules - it is not a way around them.
+
+    A tool call is text the model wrote, so all of it is untrusted: the name
+    may not exist, the arguments may not be JSON, and they may not match the
+    signature. Every one of those comes back as a result the model can read
+    and retry. None of them is allowed to end the session.
+    """
+    from .ui import ui
+
+    name = tool_call.function.name
+    try:
+        args = json.loads(tool_call.function.arguments)
+    except json.JSONDecodeError as broken:
+        return {}, f"Error: arguments were not valid JSON ({broken})."
+
+    if name not in TOOLS:
+        return args, f"Error: no tool named '{name}'. Available: {', '.join(TOOLS)}."
+
+    try:
+        action, reason = check(name, args)
+        if action == "deny":
+            return args, f"Blocked by policy: {reason}"
+        if action == "ask" and not ui.approve(reason):
+            return args, "The user denied this tool call."
+        return args, TOOLS[name](**args)
+    except TypeError as mismatch:
+        return args, f"Error: wrong arguments for {name} ({mismatch})."
+    except KeyError as missing:
+        return args, f"Error: {name} needs an argument you did not send: {missing}."
+    except Exception as failure:  # noqa: BLE001 - the model gets to see and retry
+        return args, f"Error: {name} failed - {type(failure).__name__}: {failure}"
+
+
+TOOL_SCHEMAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "bash",
+            "description": "Run a shell command and return its combined stdout and stderr.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "The shell command to run",
+                    }
+                },
+                "required": ["command"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read a file and return its contents.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path to the file to read",
+                    }
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_skill",
+            "description": "Open a skill by name and return its full instructions.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the skill to open",
+                    }
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "write_file",
+            "description": "Create a file, or overwrite it if it already exists.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File to write"},
+                    "content": {"type": "string", "description": "The full contents"},
+                },
+                "required": ["path", "content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "str_replace",
+            "description": (
+                "Replace exact text in a file. old_str must appear exactly once, "
+                "so include surrounding lines if needed."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File to edit"},
+                    "old_str": {"type": "string", "description": "Exact text to find"},
+                    "new_str": {"type": "string", "description": "Text to put in its place"},
+                    "allow_multi_edit": {
+                        "type": "boolean",
+                        "description": "Replace every match instead of failing",
+                    },
+                },
+                "required": ["path", "old_str", "new_str"],
+            },
+        },
+    },
+    TODO_SCHEMA,
+    TASK_SCHEMA,
+]
+
+TOOLS = {
+    "bash": bash,
+    "read_file": read_file,
+    "write_file": write_file,
+    "str_replace": str_replace,
+    "read_skill": read_skill,
+    "write_todos": write_todos,
+    "task": task,
+}"""Terminal presentation layer.
+
+Knows nothing about LLMs, providers or tools - it only receives plain strings
+and dicts and decides how they look.
+"""
+
+import json
+from contextlib import contextmanager
+
+from rich.console import Console, Group
+from rich.json import JSON
+from rich.markdown import Markdown
+from rich.padding import Padding
+from rich.panel import Panel
+from rich.rule import Rule
+from rich.table import Table
+from rich.text import Text
+
+from . import prompt
+from .todos import MARKS
+
+ACCENT = "#7aa2f7"
+USER = "#9ece6a"
+TOOL = "#e0af68"
+MUTED = "#565f89"
+
+MAX_TOOL_OUTPUT_LINES = 12
+
+TODO_STYLES = {
+    "done": f"{MUTED} strike",
+    "in_progress": f"bold {ACCENT}",
+    "pending": MUTED,
+}
+
+
+class UI:
+    def __init__(self):
+        self.console = Console()
+        self._totals = {}
+
+    # ---------------------------------------------------------------- input
+
+    def banner(self, sandbox_name="none"):
+        self.console.print()
+        self.console.print(
+            Rule(Text(" coding agent ", style=f"bold {ACCENT}"), style=MUTED)
+        )
+        self.console.print(
+            Padding(Text(f"sandbox: {sandbox_name}  ·  opt-enter for a newline  ·  ctrl-d to exit", style=MUTED), (0, 0, 0, 2))
+        )
+
+    def clear(self):
+        self.console.clear()
+
+    def resumed(self, messages, label="resumed"):
+        turns = sum(1 for m in messages if m["role"] == "user")
+        self.console.print(
+            Padding(
+                Text(f"{label} · {len(messages)} messages · {turns} turns", style=MUTED),
+                (0, 0, 0, 2),
+            )
+        )
+
+    def replay(self, messages):
+        """Redraw a loaded transcript so the screen matches the history."""
+        results = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
+        for message in messages:
+            if message["role"] == "user":
+                self.user(message["content"])
+            elif message["role"] == "assistant":
+                if message.get("content"):
+                    self.agent(message["content"])
+                for call in message.get("tool_calls") or []:
+                    self.tool(
+                        call["function"]["name"],
+                        json.loads(call["function"]["arguments"]),
+                        results.get(call["id"], ""),
+                    )
+
+    def approve(self, reason):
+        self.console.print(Padding(Text(reason, style=f"bold {TOOL}"), (1, 0, 0, 2)))
+        try:
+            answer = prompt.read("  allow? (y/n)> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        return answer.lower().startswith("y")
+
+    def note(self, text):
+        self.console.print(Padding(Text(text, style=MUTED), (1, 0, 0, 2)))
+
+    def pick(self, title, rows):
+        """Numbered list; returns the chosen index or None."""
+        self.console.print(Padding(Text(title, style=f"bold {ACCENT}"), (1, 0, 0, 2)))
+        for i, row in enumerate(rows):
+            self.console.print(Padding(Text(f"{i:>3}  {row}", style=MUTED), (0, 0, 0, 2)))
+        try:
+            answer = prompt.read("\n  number> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return None
+        return int(answer) if answer.isdigit() and int(answer) < len(rows) else None
+
+    def ask(self):
+        self.console.print()
+        try:
+            return prompt.read("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            self.console.print()
+            return ""
+
+    # --------------------------------------------------------------- output
+
+    def user(self, text):
+        self.console.print(
+            Padding(Text(text.strip(), style=f"bold {USER}"), (1, 0, 0, 2))
+        )
+
+    def agent(self, text):
+        self.console.print(
+            Padding(
+                Group(
+                    Text("agent", style=f"bold {ACCENT}"),
+                    Padding(Markdown(text.strip()), (1, 0, 0, 0)),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def tool(self, name, args, result, nested=False):
+        if name == "write_todos" and args.get("todos"):
+            return self.todos(args["todos"])
+
+        header = Text.assemble(
+            (f"{name} ", f"bold {TOOL}"),
+            (self._format_args(args), MUTED),
+        )
+        self.console.print(
+            Padding(
+                Panel(
+                    Group(header, Rule(style=MUTED), self._format_result(result)),
+                    border_style=MUTED,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 6 if nested else 2),
+            )
+        )
+
+    def subagent(self, description):
+        """Shown to you, never to the main agent - it only gets the report."""
+        self.console.print(
+            Padding(
+                Panel(
+                    Text(description.strip(), style=MUTED),
+                    title=Text("subagent · own context", style=f"bold {ACCENT}"),
+                    title_align="left",
+                    border_style=ACCENT,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 4),
+            )
+        )
+
+    def injection(self, text):
+        self.console.print(
+            Padding(
+                Panel(
+                    Text(text.strip(), style=MUTED),
+                    title=Text("late injection", style=f"italic {MUTED}"),
+                    title_align="left",
+                    border_style=MUTED,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def debug(self, data):
+        self.console.print(
+            Padding(
+                Panel(
+                    JSON.from_data(data),
+                    title=Text("raw response", style=f"italic {MUTED}"),
+                    title_align="left",
+                    border_style=TOOL,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    @contextmanager
+    def working(self, label="thinking"):
+        with self.console.status(
+            Text(label, style=MUTED), spinner="dots", spinner_style=ACCENT
+        ):
+            yield
+
+    # ---------------------------------------------------------------- usage
+
+    def usage(self, stats):
+        for key, value in stats.items():
+            self._totals[key] = self._totals.get(key, 0) + (value or 0)
+
+        parts = " · ".join(
+            f"{value:,} {key.replace('_tokens', '')}"
+            for key, value in stats.items()
+            if value
+        )
+        self.console.print(Padding(Text(parts, style=MUTED), (1, 0, 0, 2)))
+
+    def summary(self):
+        if not self._totals:
+            return
+
+        table = Table.grid(padding=(0, 2))
+        table.add_column(style=MUTED)
+        table.add_column(style=f"bold {ACCENT}", justify="right")
+        for key, value in self._totals.items():
+            table.add_row(key.replace("_", " "), f"{value:,}")
+
+        self.console.print(Padding(table, (1, 2)))
+        self.console.print(Rule(style=MUTED))
+        self.console.print()
+
+    def compacted(self, before, messages):
+        summary = next(
+            (m["content"] for m in messages if "<summary>" in (m.get("content") or "")),
+            "",
+        )
+        self.console.print(
+            Padding(
+                Panel(
+                    Markdown(summary.replace("<summary>", "").replace("</summary>", "")),
+                    title=Text(
+                        f"compacted · {before} → {len(messages)} messages",
+                        style=f"bold {TOOL}",
+                    ),
+                    title_align="left",
+                    border_style=TOOL,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def todos(self, todos):
+        """The plan, as a checklist. The raw tool output is never worth showing."""
+        done = sum(1 for t in todos if t["status"] == "done")
+
+        rows = Table.grid(padding=(0, 1))
+        rows.add_column(no_wrap=True)
+        rows.add_column(overflow="fold")
+        for todo in todos:
+            status = todo["status"]
+            style = TODO_STYLES[status]
+            rows.add_row(
+                Text(MARKS[status], style=style),
+                Text(todo["content"], style=style),
+            )
+
+        self.console.print(
+            Padding(
+                Panel(
+                    rows,
+                    title=Text(f"todos {done}/{len(todos)}", style=f"bold {TOOL}"),
+                    title_align="left",
+                    border_style=MUTED,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    # -------------------------------------------------------------- helpers
+
+    def _format_args(self, args):
+        if len(args) == 1:
+            return str(next(iter(args.values())))
+        return json.dumps(args)
+
+    def _format_result(self, result):
+        lines = result.strip().splitlines() or ["(no output)"]
+        shown = lines[:MAX_TOOL_OUTPUT_LINES]
+        body = Text("\n".join(shown), style=MUTED)
+        hidden = len(lines) - len(shown)
+        if hidden > 0:
+            body.append(f"\n… {hidden} more lines", style=f"italic {TOOL}")
+        return body
+
+
+ui = UI()  see bro now u willl lookinto myu project harness agent [HarnessAgents](directory;file:///f%3A/Hyperflow/HarnessAgents)  if anything missing or not impelemtnated from this refernece u need to integrate it bro in our project okk bro samza first check thje cuirrent agent so make it more capabale enough strong enough to do any automaous taks 

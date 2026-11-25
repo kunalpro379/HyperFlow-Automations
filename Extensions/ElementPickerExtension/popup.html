@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Element Picker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 280px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    .header {
+      background: #111827;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-icon {
+      width: 28px; height: 28px;
+      background: #ffffff;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .header-icon svg { width: 16px; height: 16px; color: #111827; }
+    .header-text { display: flex; flex-direction: column; gap: 1px; }
+    .header-title { font-size: 13px; font-weight: 700; color: #ffffff; letter-spacing: 0.2px; }
+    .header-sub { font-size: 10px; color: #9ca3af; letter-spacing: 0.3px; text-transform: uppercase; }
+
+    .body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Toggle button — the main control */
+    .btn-toggle {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      letter-spacing: 0.2px;
+    }
+    .btn-toggle.idle {
+      background: #111827;
+      color: #ffffff;
+      border: 1px solid #111827;
+    }
+    .btn-toggle.idle:hover { background: #1f2937; }
+    .btn-toggle.active {
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+    }
+    .btn-toggle.active:hover { background: #f9fafb; }
+
+    /* Status row */
+    .status {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid #e5e7eb;
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #d1d5db; flex-shrink: 0;
+    }
+    .dot.waiting { background: #111827; animation: blink 1s infinite; }
+    .dot.done { background: #111827; }
+    @keyframes blink { 0%,100% { opacity:1 } 50% { opacity:0.2 } }
+
+    /* Captured result box */
+    .result {
+      display: none;
+      flex-direction: column; gap: 6px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .result.show { display: flex; }
+    .result-label { font-size: 10px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.6px; }
+    .result-selector {
+      font-family: 'Courier New', monospace;
+      font-size: 11.5px;
+      color: #111827;
+      word-break: break-all;
+      background: #111827;
+      color: #f9fafb;
+      padding: 6px 8px;
+      border-radius: 5px;
+    }
+    .result-name { font-size: 11px; color: #6b7280; }
+
+    /* Steps guide */
+    .guide { display: flex; flex-direction: column; gap: 6px; }
+    .step {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 11.5px; color: #6b7280; line-height: 1.5;
+    }
+    .step-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #f3f4f6; border: 1px solid #e5e7eb;
+      font-size: 10px; font-weight: 700; color: #374151;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+
+    .divider { border: none; border-top: 1px solid #f3f4f6; }
+
+    .footer { padding: 8px 16px; font-size: 10px; color: #d1d5db; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <div class="header-title">Element Picker</div>
+      <div class="header-sub">Automation Dashboard</div>
+    </div>
+  </div>
+
+  <div class="body">
+    <button class="btn-toggle idle" id="toggle-btn">Activate Picker</button>
+
+    <div class="status" id="status-row">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">Ready — activate to start picking</span>
+    </div>
+
+    <div class="result" id="result-box">
+      <div class="result-label">Captured Element</div>
+      <div class="result-selector" id="result-selector"></div>
+      <div class="result-name" id="result-name"></div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="guide">
+      <div class="step">
+        <div class="step-num">1</div>
+        <span>Click <strong>Activate Picker</strong> above</span>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <span>Hover over any element — a border highlights it</span>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <span>Click the element you want to automate</span>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <span>Return to your Dashboard — the selector fills automatically</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Connected to localhost:3000</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -21,7 +21,6 @@ def wait_for_port(name, port, timeout=60):
         time.sleep(0.5)
     print(f"[{name}] Timed out waiting for port {port}!", flush=True)
     return False
-
 def kill_port_process(port):
     """Finds and forcefully terminates any process listening on the given port on Windows."""
     try:
@@ -60,6 +59,13 @@ def find_python_exe():
         if exe and os.path.exists(exe):
             return exe
     return "python"
+
+def win_argv(argv):
+    """Resolve .cmd/.bat shims (npx, electron, bun) so Popen(shell=False) works on Windows."""
+    exe = shutil.which(argv[0]) or argv[0]
+    if os.name == "nt" and exe.lower().endswith((".cmd", ".bat")):
+        return ["cmd", "/c", exe] + argv[1:]
+    return [exe] + argv[1:]
 
 def find_java_exe():
     search_dirs = [
@@ -131,6 +137,40 @@ if __name__ == "__main__":
             processes.append(process_backend)
         wait_for_port("NodeBackend", 3000, timeout=30)
 
+        # Step 2b: Harness Agent Service (port 5050 in HarnessAgents)
+        harness_dir = os.path.join(base_dir, "HarnessAgents")
+        if os.path.exists(os.path.join(harness_dir, "server.py")):
+            harness_cmd = f'"{python_exe}" server.py'
+            process_connector = start_process("HarnessAgentServer", harness_cmd, harness_dir, 5050)
+            if process_connector:
+                processes.append(process_connector)
+            wait_for_port("HarnessAgentServer", 5050, timeout=30)
+        else:
+            connector_dir = os.path.join(base_dir, "services", "ConnectorService")
+            if os.path.exists(connector_dir):
+                connector_cmd = f'"{python_exe}" main.py'
+                process_connector = start_process("HarnessConnector", connector_cmd, connector_dir, 5050)
+                if process_connector:
+                    processes.append(process_connector)
+                wait_for_port("HarnessConnector", 5050, timeout=30)
+            else:
+                print(f"[HarnessAgentServer] Directory not found at {harness_dir}. Skipping.")
+
+        # Step 2c: Central AuthServer (Spring Boot on port 8080)
+        auth_server_dir = os.path.join(base_dir, "server", "AuthServer")
+        if not os.path.isdir(auth_server_dir):
+            auth_server_dir = os.path.join(base_dir, "AuthServer")
+
+        auth_jar = os.path.join(auth_server_dir, "target", "auth-server-1.0.0.jar")
+        if os.path.exists(auth_jar):
+            java_cmd_auth = f'"{java_exe}" -jar "{auth_jar}"'
+            process_auth = start_process("AuthServer", java_cmd_auth, auth_server_dir, 8080)
+            if process_auth:
+                processes.append(process_auth)
+            wait_for_port("AuthServer", 8080, timeout=60)
+        else:
+            print(f"[AuthServer] JAR not found at {auth_jar}. Skipping.")
+
         # Step 3: LicenseClient Cache Gateway (Spring Boot on port 8085)
         license_client_dir = os.path.join(base_dir, "services", "LicenseClient")
         if not os.path.isdir(license_client_dir):
@@ -160,10 +200,37 @@ if __name__ == "__main__":
         subprocess.run("taskkill /F /IM electron.exe", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.5)
 
-        electron_cmd = "bun run electron ." if shutil.which("bun") else "npx electron ."
-        print(f"[*] Launching Hyperflow Windows Desktop Studio: {electron_cmd}")
-        process_electron = subprocess.Popen(electron_cmd, cwd=dashboard_dir, shell=True)
+        # Prefer the installed Electron binary and entrypoint. This avoids the
+        # Electron npm CLI in broken/cached node_modules installations.
+        electron_exe = os.path.join(dashboard_dir, "node_modules", "electron", "dist", "electron.exe")
+        if os.path.isfile(electron_exe):
+            electron_cmd = [electron_exe, "electron-main.cjs"]
+        elif shutil.which("electron"):
+            electron_cmd = [shutil.which("electron"), "."]
+        elif shutil.which("bun"):
+            electron_cmd = [shutil.which("bun"), "run", "electron", "."]
+        else:
+            electron_cmd = ["npx", "electron", "."]
+            
+        electron_cmd = win_argv(electron_cmd)
+            
+        print(f"[*] Launching Hyperflow Windows Desktop Studio: {' '.join(electron_cmd)}")
+        process_electron = subprocess.Popen(electron_cmd, cwd=dashboard_dir, shell=False)
         processes.append(process_electron)
+        
+        # Monitor electron process for immediate crashes
+        time.sleep(3)
+        if process_electron.poll() is not None:
+            print(f"[ERROR] Electron process exited immediately with code: {process_electron.returncode}")
+            print("[ERROR] Check electron logs for details. Stopping launch...")
+            for p in processes:
+                try:
+                    p.terminate()
+                except Exception:
+                    pass
+            print("Press Enter to exit...")
+            input()
+            sys.exit(1)
         
         print("\n[OK] Client & all services launched successfully! Press Ctrl+C anytime to stop all.\n", flush=True)
 

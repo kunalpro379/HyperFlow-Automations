@@ -230,8 +230,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'ELEMENT_PICKED') {
-    const { selector, label, tagName, nodeId } = message;
+    const { selector, label, tagName, nodeId, candidates, optimized, metadata, playwrightCode } = message;
     console.log('[Picker BG] Element picked on tab:', selector);
+
+    // Save locally in extension storage for popup inspection
+    chrome.storage.local.set({ last_picked_element: message });
 
     // Deactivate on all tabs after pick
     deactivatePicker();
@@ -239,9 +242,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     fetch(`${SERVER}/api/element-picker`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ selector, label, tagName, nodeId: nodeId || activeNodeId })
+      body: JSON.stringify({
+        selector,
+        label,
+        tagName,
+        nodeId: nodeId || activeNodeId,
+        candidates: candidates || [],
+        optimized: optimized || null,
+        metadata: metadata || null,
+        playwrightCode: playwrightCode || null
+      })
     })
-      .then(() => console.log('[Picker BG] Selector sent to server:', selector))
+      .then(() => console.log('[Picker BG] Enriched element data sent to server:', selector))
       .catch(err => console.error('[Picker BG] Send failed:', err));
 
     return true;

@@ -1,162 +1,365 @@
-import React from 'react';
-import { Webhook, Loader2, Moon, Sun, Trash2, Play, Pause, Square, Code2, Zap, Monitor, Download, Save, ChevronDown, Crosshair, Network, ListOrdered, Bot } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Webhook, Loader2, Moon, Sun, Trash2, Play, Pause, Square, Code2, Zap,
+  Monitor, Download, Save, ChevronDown, Crosshair, Network, ListOrdered, Bot,
+  Sparkles, Check, CheckCircle2, ChevronRight, CircleDot, User, SlidersHorizontal
+} from 'lucide-react';
 
 export default function Topbar({ 
   onDeploy, isDeploying, onClear, onRun, isRunning, isPaused, onPause, onResume, onStop,
-  theme, onToggleTheme, onOpenCodeEditor, currentProject, onRecord, isRecording, onPickElement, isPicking, useCodegen, setUseCodegen,
+  theme, onToggleTheme, onOpenCodeEditor, currentProject, onRecord, isRecording, onStopRecord, onPickElement, isPicking, useCodegen, setUseCodegen,
   canvasViewMode = 'canvas', setCanvasViewMode = () => {},
   user, license, onOpenAuth,
-  onToggleLLMFeed, isLLMFeedOpen = false, llmMessageCount = 0
+  onToggleLLMFeed, isLLMFeedOpen = false, llmMessageCount = 0,
+  activeTab = 'files', isCanvasView = true
 }) {
   const isDark = theme === 'dark';
-  const btnBase = {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-    height: '32px', padding: '0 14px', borderRadius: '5px',
-    border: `1px solid var(--border-color)`,
-    color: 'var(--text-main)', fontSize: '12.5px', fontWeight: 500,
-    cursor: 'pointer', fontFamily: 'Inter, sans-serif',
-    background: 'var(--input-bg)',
-    transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)', boxSizing: 'border-box',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
+
+  // Smooth VS Code sleek action item base
+  const actionBtnStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    height: '28px',
+    padding: '0 10px',
+    borderRadius: '20px',
+    border: 'none',
+    background: 'transparent',
+    color: 'var(--text-muted)',
+    fontSize: '12px',
+    fontWeight: 500,
+    cursor: 'pointer',
+    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+    transition: 'all 0.16s cubic-bezier(0.16, 1, 0.3, 1)',
+    userSelect: 'none',
+    whiteSpace: 'nowrap'
+  };
+
+  const iconBtnStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '28px',
+    height: '28px',
+    borderRadius: '50%',
+    border: 'none',
+    background: 'transparent',
+    color: 'var(--text-muted)',
+    cursor: 'pointer',
+    transition: 'all 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
   };
 
   return (
-    <div style={{
-      height: '56px',
-      borderBottom: '1px solid var(--border-color)',
-      backgroundColor: 'var(--panel-bg)',
-      display: 'flex', alignItems: 'center',
-      padding: '0 20px 0 24px', gap: '8px', zIndex: 50, position: 'relative',
-      fontFamily: 'Inter, sans-serif',
-      overflowX: 'auto',
-      scrollbarWidth: 'none'
-    }}>
+    <header
+      style={{
+        height: '42px',
+        backgroundColor: isDark ? '#141417' : '#fcfcfd',
+        borderBottom: `1px solid ${isDark ? '#232328' : '#e4e4e7'}`,
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 12px 0 16px',
+        gap: '12px',
+        zIndex: 50,
+        position: 'relative',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+        userSelect: 'none'
+      }}
+    >
+      {/* ── 1. Left: VS Code Clean Breadcrumb & Project Name ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <img
+            src="/HyperflowLogo.png"
+            alt="Hyperflow Logo"
+            style={{ width: '18px', height: '18px', objectFit: 'contain', opacity: 0.95 }}
+          />
+          <span style={{ fontWeight: 750, fontSize: '13px', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
+            hyperflow
+          </span>
+        </div>
 
-      {/* Breadcrumb Left */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-muted)' }}>
-        <img
-          src="/HyperflowLogo.png"
-          alt="Hyperflow Logo"
-          style={{ width: '20px', height: '20px', objectFit: 'contain' }}
-        />
-        <span style={{ cursor: 'pointer', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>hyperflow.</span>
-        <span style={{ fontSize: '10px' }}>&gt;</span>
-        <span style={{ color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontWeight: 500 }}>
-          {user ? `${user.displayName || user.username}’s workspace` : 'Workspace'}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </span>
+        <span style={{ color: isDark ? '#3f3f46' : '#cbd5e1', fontSize: '12px', userSelect: 'none' }}>/</span>
+
+        <div
+          onClick={onOpenAuth}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '2px 7px',
+            borderRadius: '4px',
+            color: 'var(--text-main)',
+            fontSize: '12px',
+            fontWeight: 500,
+            cursor: 'pointer',
+            transition: 'background 0.15s ease'
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'}
+          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+          title="Switch Workspace"
+        >
+          <span>{user ? `${user.displayName || user.username}’s workspace` : 'Workspace'}</span>
+          <ChevronDown size={12} color="var(--text-muted)" />
+        </div>
       </div>
 
       <div style={{ flex: 1 }} />
 
-      {/* Center: High-End View Mode Segmented Control */}
-      <div
-        className="topbar-view-mode-pill"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          background: isDark ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.04)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '6px',
-          padding: '3px',
-          gap: '3px',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-          flexShrink: 0
-        }}
-      >
-        <button
-          onClick={() => setCanvasViewMode('canvas')}
-          title="Interactive Visual Graph Canvas"
+      {/* ── 2. Center: Dynamic View Indicator / Segmented Switcher ── */}
+      {isCanvasView ? (
+        <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '5px 13px',
-            borderRadius: '4px',
-            border: canvasViewMode === 'canvas' ? '1px solid var(--border-color)' : '1px solid transparent',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            background: canvasViewMode === 'canvas' ? (isDark ? 'rgba(255, 255, 255, 0.08)' : '#ffffff') : 'transparent',
-            color: canvasViewMode === 'canvas' ? 'var(--text-main)' : 'var(--text-muted)',
-            boxShadow: canvasViewMode === 'canvas' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-            transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
+            background: isDark ? '#1a1a1f' : '#f1f5f9',
+            border: `1px solid ${isDark ? '#27272e' : '#e2e8f0'}`,
+            borderRadius: '20px',
+            padding: '2px',
+            gap: '2px',
+            transition: 'all 0.2s ease'
           }}
         >
-          <Network size={14} color="currentColor" />
-          <span>Node Canvas</span>
-        </button>
-        <button
-          onClick={() => setCanvasViewMode('sequence')}
-          title="Linear Step-by-Step Flow (Power Automate View)"
+          <button
+            onClick={() => setCanvasViewMode('canvas')}
+            title="Interactive Visual Graph Canvas"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 14px',
+              borderRadius: '20px',
+              border: 'none',
+              fontSize: '11.5px',
+              fontWeight: canvasViewMode === 'canvas' ? 600 : 450,
+              cursor: 'pointer',
+              background: canvasViewMode === 'canvas'
+                ? (isDark ? '#272730' : '#ffffff')
+                : 'transparent',
+              color: canvasViewMode === 'canvas' ? 'var(--text-main)' : 'var(--text-muted)',
+              boxShadow: canvasViewMode === 'canvas'
+                ? (isDark ? '0 1px 3px rgba(0,0,0,0.35)' : '0 1px 2px rgba(0,0,0,0.06)')
+                : 'none',
+              transition: 'all 0.16s ease'
+            }}
+          >
+            <Network size={13} strokeWidth={canvasViewMode === 'canvas' ? 2.2 : 1.7} />
+            <span>Canvas</span>
+          </button>
+
+          <button
+            onClick={() => setCanvasViewMode('sequence')}
+            title="Linear Step-by-Step Flow (VS Code Editor View)"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 14px',
+              borderRadius: '20px',
+              border: 'none',
+              fontSize: '11.5px',
+              fontWeight: canvasViewMode === 'sequence' ? 600 : 450,
+              cursor: 'pointer',
+              background: canvasViewMode === 'sequence'
+                ? (isDark ? '#272730' : '#ffffff')
+                : 'transparent',
+              color: canvasViewMode === 'sequence' ? 'var(--text-main)' : 'var(--text-muted)',
+              boxShadow: canvasViewMode === 'sequence'
+                ? (isDark ? '0 1px 3px rgba(0,0,0,0.35)' : '0 1px 2px rgba(0,0,0,0.06)')
+                : 'none',
+              transition: 'all 0.16s ease'
+            }}
+          >
+            <ListOrdered size={13} strokeWidth={canvasViewMode === 'sequence' ? 2.2 : 1.7} />
+            <span>Sequence</span>
+          </button>
+        </div>
+      ) : (
+        /* Context Badge for Non-Canvas Tabs */
+        <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            padding: '5px 13px',
-            borderRadius: '4px',
-            border: canvasViewMode === 'sequence' ? '1px solid var(--border-color)' : '1px solid transparent',
+            gap: '8px',
             fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            background: canvasViewMode === 'sequence' ? (isDark ? 'rgba(255, 255, 255, 0.08)' : '#ffffff') : 'transparent',
-            color: canvasViewMode === 'sequence' ? 'var(--text-main)' : 'var(--text-muted)',
-            boxShadow: canvasViewMode === 'sequence' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-            transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)'
+            color: isDark ? '#a1a1aa' : '#52525b',
+            background: isDark ? 'rgba(255,255,255,0.04)' : '#f4f4f5',
+            padding: '4px 14px',
+            borderRadius: '20px',
+            border: `1px solid ${isDark ? '#27272e' : '#e4e4e7'}`,
+            fontWeight: 500
           }}
         >
-          <ListOrdered size={14} color="currentColor" />
-          <span>Line-by-Line Flow</span>
-        </button>
-      </div>
+          {activeTab === 'harness' ? (
+            <>
+              <Bot size={14} color="#10b981" />
+              <span>Hyperflow Agent • NVIDIA Nemotron</span>
+            </>
+          ) : activeTab === 'code' ? (
+            <>
+              <Code2 size={14} color="#0284c7" />
+              <span>Code Studio • Automation Codebase</span>
+            </>
+          ) : (
+            <span>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</span>
+          )}
+        </div>
+      )}
 
       <div style={{ flex: 1 }} />
 
-      {/* Right Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {/* ── 3. Right: Seamless Integrated Toolbar (Contextual) ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
         
-        {/* ChatGPT / LLM Response Sidebar Toggle */}
+        {/* Actions only shown in Canvas Actions mode */}
+        {isCanvasView && canvasViewMode === 'canvas' && (
+          <>
+            {/* Smart Selectors Toggle */}
+            <div
+              onClick={() => setUseCodegen(!useCodegen)}
+              title="Toggle Smart Selectors (Playwright Codegen)"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '3px 9px',
+                borderRadius: '20px',
+                cursor: 'pointer',
+                background: 'transparent',
+                border: 'none',
+                transition: 'all 0.16s ease'
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.background = 'transparent';
+              }}
+            >
+              <div
+                style={{
+                  width: '26px',
+                  height: '14px',
+                  background: useCodegen ? '#10b981' : (isDark ? '#3f3f46' : '#cbd5e1'),
+                  borderRadius: '999px',
+                  position: 'relative',
+                  transition: 'background 0.2s ease'
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '2px',
+                    left: useCodegen ? '14px' : '2px',
+                    width: '10px',
+                    height: '10px',
+                    background: '#ffffff',
+                    borderRadius: '50%',
+                    transition: 'left 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.25)'
+                  }}
+                />
+              </div>
+              <span style={{ fontSize: '11.5px', fontWeight: 500, color: useCodegen ? '#10b981' : 'var(--text-muted)' }}>
+                Smart Selectors
+              </span>
+            </div>
+
+            {/* Pick Element Button */}
+            <button
+              onClick={onPickElement}
+              title="Pick Element from Browser Page"
+              style={{
+                ...actionBtnStyle,
+                background: isPicking ? (isDark ? 'rgba(244, 63, 94, 0.14)' : 'rgba(244, 63, 94, 0.1)') : 'transparent',
+                color: isPicking ? '#f43f5e' : 'var(--text-muted)',
+                border: `1px solid ${isPicking ? 'rgba(244, 63, 94, 0.3)' : 'transparent'}`
+              }}
+            >
+              {isPicking ? <Loader2 size={13} style={{ animation: 'pspin 1s linear infinite' }} /> : <Crosshair size={13} />}
+              <span>{isPicking ? 'Picking...' : 'Pick Element'}</span>
+            </button>
+
+            {/* Record Flow Button */}
+            <button
+              onClick={isRecording ? onStopRecord : onRecord}
+              title={isRecording ? "Stop Recording Browser Actions" : "Record Browser Actions"}
+              style={{
+                ...actionBtnStyle,
+                background: isRecording ? 'rgba(239, 68, 68, 0.16)' : 'transparent',
+                color: isRecording ? '#ef4444' : 'var(--text-muted)',
+                border: `1px solid ${isRecording ? 'rgba(239, 68, 68, 0.4)' : 'transparent'}`,
+                cursor: 'pointer'
+              }}
+            >
+              {isRecording ? <Square size={13} fill="#ef4444" color="#ef4444" /> : <Monitor size={13} />}
+              <span>{isRecording ? 'Stop Recording' : 'Record'}</span>
+            </button>
+          </>
+        )}
+
+        {/* Deploy (Flat Action - only in Canvas / Sequence view) */}
+        {isCanvasView && (
+          <button
+            onClick={onDeploy}
+            disabled={isDeploying}
+            title="Deploy Workflow"
+            style={{
+              ...actionBtnStyle,
+              opacity: isDeploying ? 0.6 : 1,
+              cursor: isDeploying ? 'not-allowed' : 'pointer'
+            }}
+            onMouseEnter={e => {
+              if (!isDeploying) {
+                e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+                e.currentTarget.style.color = 'var(--text-main)';
+              }
+            }}
+            onMouseLeave={e => {
+              if (!isDeploying) {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = 'var(--text-muted)';
+              }
+            }}
+          >
+            {isDeploying ? <Loader2 size={13} style={{ animation: 'pspin 1s linear infinite' }} /> : <Zap size={13} />}
+            <span>{isDeploying ? 'Deploying...' : 'Deploy'}</span>
+          </button>
+        )}
+
+        {/* ChatGPT Feed Toggle */}
         {onToggleLLMFeed && (
           <button
             onClick={onToggleLLMFeed}
-            title={isLLMFeedOpen ? "Close LLM Thoughts & Responses Sidebar" : "Open LLM Thoughts & Responses Sidebar"}
+            title={isLLMFeedOpen ? "Close AI Inspector" : "Open AI Inspector"}
             style={{
-              ...btnBase,
-              background: isLLMFeedOpen ? 'rgba(16, 163, 127, 0.15)' : 'var(--input-bg)',
-              color: isLLMFeedOpen ? '#10a37f' : 'var(--text-main)',
-              borderColor: isLLMFeedOpen ? '#10a37f' : 'var(--border-color)',
-              height: '32px',
-              padding: '0 10px',
-              fontWeight: 700,
-              borderRadius: '5px',
-              position: 'relative'
+              ...actionBtnStyle,
+              background: isLLMFeedOpen ? 'rgba(16, 163, 127, 0.1)' : 'transparent',
+              color: isLLMFeedOpen ? '#10a37f' : 'var(--text-muted)'
+            }}
+            onMouseEnter={e => {
+              if (!isLLMFeedOpen) {
+                e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+                e.currentTarget.style.color = 'var(--text-main)';
+              }
+            }}
+            onMouseLeave={e => {
+              if (!isLLMFeedOpen) {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = 'var(--text-muted)';
+              }
             }}
           >
-            <div
-              style={{
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                background: '#10a37f',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#ffffff'
-              }}
-            >
-              <Bot size={11} />
-            </div>
-            <span>ChatGPT Feed</span>
+            <Bot size={13} />
+            <span>Feed</span>
             {llmMessageCount > 0 && (
               <span
                 style={{
                   fontSize: '9px',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   background: '#10a37f',
                   color: '#ffffff',
-                  padding: '1px 5px',
-                  borderRadius: '10px',
-                  marginLeft: '2px'
+                  padding: '0 5px',
+                  borderRadius: '10px'
                 }}
               >
                 {llmMessageCount}
@@ -165,132 +368,87 @@ export default function Topbar({
           </button>
         )}
 
-        {/* Theme toggle */}
-        <button onClick={onToggleTheme} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }} title="Toggle Theme">
-          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
+        <div style={{ width: '1px', height: '18px', background: isDark ? '#27272e' : '#e4e4e7', margin: '0 4px' }} />
 
-        {/* Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)' }}>
-          <div style={{ width: '6px', height: '6px', background: 'var(--success)', borderRadius: '50%' }}></div>
-          Draft
-        </div>
-
-        {/* Download */}
-        <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}>
-          <Download size={16} />
-        </button>
-
-        {/* Save */}
-        <button style={{ ...btnBase, background: 'transparent', height: '34px', padding: '0 12px' }} title="Save">
-          <Save size={16} />
-        </button>
-
-        {/* Deploy */}
-        <button onClick={onDeploy} disabled={isDeploying} style={{ ...btnBase, background: 'transparent', height: '34px', padding: '0 12px', opacity: isDeploying ? 0.75 : 1, cursor: isDeploying ? 'not-allowed' : 'pointer' }}>
-          {isDeploying ? <Loader2 size={14} style={{ animation: 'pspin 1s linear infinite' }} /> : <Zap size={14} />}
-          {isDeploying ? 'Deploying...' : 'Deploy'}
-        </button>
-
-        {/* Codegen Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 8px' }} title="Playwright Codegen">
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>Smart Selectors</span>
-          <div 
-            onClick={() => setUseCodegen(!useCodegen)}
-            style={{ 
-              width: '32px', height: '18px', background: useCodegen ? 'var(--success)' : 'var(--border-color)',
-              borderRadius: '99px', position: 'relative', cursor: 'pointer', transition: 'background 0.3s'
-            }}
-          >
-             <div style={{ 
-               position: 'absolute', top: '2px', left: useCodegen ? '16px' : '2px', 
-               width: '14px', height: '14px', background: '#fff', borderRadius: '50%',
-               transition: 'left 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-             }}></div>
-          </div>
-        </div>
-
-        {/* Pick Element */}
+        {/* Theme Toggle Icon Button */}
         <button
-          onClick={onPickElement}
-          title="Pick Element from Browser Page"
-          style={{
-            ...btnBase,
-            background: isPicking ? 'var(--text-main)' : 'var(--input-bg)',
-            color: isPicking ? 'var(--bg-color)' : 'var(--text-main)',
-            borderColor: isPicking ? 'var(--text-main)' : 'var(--border-color)',
-            height: '32px',
-            padding: '0 14px',
-            fontWeight: 600,
-            borderRadius: '5px'
+          onClick={onToggleTheme}
+          style={iconBtnStyle}
+          title="Toggle Theme"
+          onMouseEnter={e => {
+            e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+            e.currentTarget.style.color = 'var(--text-main)';
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.background = 'transparent';
+            e.currentTarget.style.color = 'var(--text-muted)';
           }}
         >
-          {isPicking ? <Loader2 size={13} style={{ animation: 'pspin 1s linear infinite' }} /> : <Crosshair size={13} />}
-          <span>{isPicking ? 'Cancel Picking...' : 'Pick Element'}</span>
+          {isDark ? <Sun size={14} /> : <Moon size={14} />}
         </button>
 
-        {/* Record Flow */}
-        <button
-          onClick={onRecord}
-          disabled={isRecording}
-          title="Record Browser Actions"
-          style={{
-            ...btnBase,
-            background: isRecording ? '#ef4444' : 'var(--input-bg)',
-            color: isRecording ? '#ffffff' : 'var(--text-main)',
-            borderColor: isRecording ? '#ef4444' : 'var(--border-color)',
-            height: '32px',
-            padding: '0 14px',
-            fontWeight: 600,
-            borderRadius: '5px',
-            opacity: isRecording ? 0.9 : 1,
-            cursor: isRecording ? 'not-allowed' : 'pointer'
-          }}
-        >
-          {isRecording ? <Loader2 size={13} style={{ animation: 'pspin 1s linear infinite' }} /> : <Monitor size={13} />}
-          <span>{isRecording ? 'Recording...' : 'Record'}</span>
-        </button>
-
-        {/* Workflow Execution Controls */}
+        {/* ── 4. Primary Run Workflow Button (VS Code Green Accent) ── */}
         {isRunning ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {/* Pause / Resume Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '4px' }}>
+            {/* Running / Pause action */}
             <button
               onClick={isPaused ? onResume : onPause}
               title={isPaused ? "Resume Workflow" : "Pause Workflow"}
               style={{
-                ...btnBase,
-                background: isPaused ? '#f59e0b' : 'var(--text-main)',
-                color: isPaused ? '#ffffff' : 'var(--bg-color)',
-                borderColor: isPaused ? '#f59e0b' : 'var(--text-main)',
-                height: '32px',
-                padding: '0 13px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                height: '28px',
+                padding: '0 12px',
+                borderRadius: '20px',
+                border: 'none',
+                background: isPaused ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
+                color: isPaused ? '#d97706' : '#059669',
+                fontSize: '12px',
                 fontWeight: 600,
-                borderRadius: '5px',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                transition: 'all 0.16s ease'
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.background = isPaused ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.background = isPaused ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)';
               }}
             >
-              {isPaused ? <Play size={13} fill="currentColor" /> : <Pause size={13} fill="currentColor" />}
-              <span>{isPaused ? 'Resume' : 'Pause'}</span>
+              {isPaused ? <Play size={11} fill="currentColor" /> : <Loader2 size={12} style={{ animation: 'pspin 1s linear infinite' }} />}
+              <span>{isPaused ? 'Paused' : 'Running...'}</span>
             </button>
 
-            {/* Stop (Square) Button */}
+            {/* Stop button (unfilled ghost with red on hover) */}
             <button
               onClick={onStop}
               title="Stop Workflow"
               style={{
-                ...btnBase,
-                background: '#ef4444',
-                color: '#ffffff',
-                borderColor: '#ef4444',
-                height: '32px',
-                padding: '0 13px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                height: '28px',
+                padding: '0 10px',
+                borderRadius: '20px',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                fontSize: '11.5px',
                 fontWeight: 600,
-                borderRadius: '5px',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                transition: 'all 0.16s ease'
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)';
+                e.currentTarget.style.color = '#ef4444';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = 'var(--text-muted)';
               }}
             >
-              <Square size={12} fill="currentColor" />
+              <Square size={10} fill="currentColor" />
               <span>Stop</span>
             </button>
           </div>
@@ -299,86 +457,100 @@ export default function Topbar({
             onClick={onRun}
             title="Execute Workflow"
             style={{
-              ...btnBase,
-              background: 'var(--text-main)',
-              color: 'var(--bg-color)',
-              borderColor: 'var(--text-main)',
-              height: '32px',
-              padding: '0 15px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              height: '28px',
+              padding: '0 12px',
+              borderRadius: '20px',
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--text-main)',
+              fontSize: '12px',
               fontWeight: 600,
-              borderRadius: '5px',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              marginLeft: '4px',
+              transition: 'all 0.16s ease'
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.background = 'rgba(16, 185, 129, 0.12)';
+              e.currentTarget.style.color = '#059669';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = 'transparent';
+              e.currentTarget.style.color = 'var(--text-main)';
             }}
           >
-            <Play size={13} fill="currentColor" stroke="none" />
-            <span>Run workflow</span>
+            <Play size={12} fill="currentColor" />
+            <span>Run</span>
           </button>
         )}
 
-        {/* 7-Day Trial Pill & Auth Button */}
+        {/* ── 5. User Profile / Subscription Status (VS Code subtle avatar/badge) ── */}
         {user ? (
           <div
             onClick={onOpenAuth}
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '4px 10px 4px 6px',
-              borderRadius: '0px',
-              background: '#0a0a0a',
-              border: `1px solid ${license?.allowed ? '#ffffff' : '#444444'}`,
-              cursor: 'pointer',
-              marginLeft: '6px'
-            }}
-            title="Account & Subscription Status"
-          >
-            <div style={{
-              width: '24px',
-              height: '24px',
-              borderRadius: '0px',
-              background: '#ffffff',
-              color: '#000000',
-              display: 'flex',
-              alignItems: 'center',
               justifyContent: 'center',
+              width: '28px',
+              height: '28px',
+              borderRadius: '50%',
+              background: isDark ? '#3b82f6' : '#2563eb',
+              color: '#ffffff',
               fontSize: '11px',
-              fontWeight: 800
-            }}>
-              {(user.username || user.email || 'U').charAt(0).toUpperCase()}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '11px', fontWeight: 800, color: license?.allowed ? '#ffffff' : '#888888', letterSpacing: '0.04em' }}>
-                {license?.allowed ? `${license.trialDaysLeft ?? 7}D TRIAL` : 'EXPIRED'}
-              </span>
-            </div>
+              fontWeight: 700,
+              cursor: 'pointer',
+              marginLeft: '4px',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+              transition: 'transform 0.15s ease, opacity 0.15s ease'
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+            title={`Signed in as ${user.displayName || user.username || user.email}`}
+          >
+            {(user.username || user.email || 'U').charAt(0).toUpperCase()}
           </div>
         ) : (
           <button
             onClick={onOpenAuth}
             style={{
-              ...btnBase,
-              background: '#ffffff',
-              borderColor: '#ffffff',
-              color: '#000000',
-              height: '32px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              height: '28px',
               padding: '0 12px',
-              fontWeight: 800,
-              borderRadius: '0px',
+              borderRadius: '20px',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
+              background: 'transparent',
+              color: 'var(--text-main)',
+              fontSize: '11.5px',
+              fontWeight: 500,
               cursor: 'pointer',
-              marginLeft: '6px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em'
+              marginLeft: '4px',
+              transition: 'all 0.16s ease'
             }}
-            title="Sign in with GitHub or Google for 7-Day Trial"
+            onMouseEnter={e => {
+              e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = 'transparent';
+            }}
+            title="Sign in with your hyperflow.in account"
           >
-            <Zap size={13} fill="currentColor" />
-            <span>Sign In (7d Trial)</span>
+            <User size={12} />
+            <span>Sign In</span>
           </button>
         )}
 
       </div>
 
       <style>{`@keyframes pspin { 100% { transform: rotate(360deg); } }`}</style>
-    </div>
+    </header>
   );
 }

@@ -6,71 +6,41 @@ import {
   Search, CheckCircle, Loader, AlertCircle, Info, Eye, EyeOff,
   Copy, Crosshair, Upload, Hash, Cookie, Wifi, Move, Maximize,
   ArrowLeft, ArrowRight, RefreshCw, Target, CheckSquare, List,
-  Trash2, Maximize2, Minimize2, Server, Zap, Monitor, Bot, Cpu, Scissors,
-  FileSpreadsheet, Play, CheckCircle2, ExternalLink, Database, Folder, Table, FileText
+  Trash2, Maximize2, Minimize2, Terminal, Layers, Box, PenTool, Bot, Database,
+  MemoryStick, Scissors, Zap, Server, GitBranch, Play, Clock, Network, UserCheck, Award, X
 } from 'lucide-react';
-
-const DEFAULT_LLM_PYTHON_CODE = `# Custom Python LLM Caller
-# You have direct access to:
-#   prompt    - Processed user prompt string (with [variables] resolved)
-#   context   - Dictionary containing all upstream outputs & workflow context
-#   api_key   - API Key entered in LLM Settings
-#   model     - Model name entered in LLM Settings
-
-def execute(prompt, context=None):
-    """
-    Write any function here to call an LLM:
-    - OpenAI, Anthropic, LiteLLM, Ollama, Groq, Bedrock, HuggingFace, etc.
-    Return string or dict.
-    """
-    import os
-    
-    # Example using OpenAI (or replace with requests / litellm / ollama):
-    # from openai import OpenAI
-    # client = OpenAI(api_key=api_key or os.getenv("OPENAI_API_KEY"))
-    # resp = client.chat.completions.create(
-    #     model=model or "gpt-4o",
-    #     messages=[{"role": "user", "content": prompt}]
-    # )
-    # return resp.choices[0].message.content
-    
-    return f"Custom LLM executed successfully on prompt: {prompt}"
-
-# Assign return value to output
-output = execute(prompt, context)
-`;
 
 // ── Base styles ───────────────────────────────────────────────────────────────
 
 const S = {
   inp: {
     background: 'var(--input-bg)', border: '1px solid var(--border-color)', color: 'var(--text-main)',
-    padding: '8px 12px', borderRadius: '6px', fontSize: '13px',
+    padding: '8px 10px', borderRadius: 0, fontSize: '12.5px',
     outline: 'none', width: '100%', fontFamily: 'inherit',
-    transition: 'border-color 0.15s, box-shadow 0.15s', boxSizing: 'border-box'
+    transition: 'border-color 0.12s'
   },
   lbl: {
-    fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)',
-    textTransform: 'uppercase', letterSpacing: '0.5px',
-    display: 'flex', alignItems: 'center', gap: '5px'
+    fontSize: '10.5px', fontWeight: 700, color: '#aaa',
+    textTransform: 'uppercase', letterSpacing: '0.55px',
+    display: 'flex', alignItems: 'center', gap: '4px'
   },
-  fld: { display: 'flex', flexDirection: 'column', gap: '6px' },
+  fld: { display: 'flex', flexDirection: 'column', gap: '5px' },
   hint: { fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5 },
-  divider: { border: 'none', borderTop: '1px solid var(--border-color)', margin: '12px 0' },
+  divider: { border: 'none', borderTop: '1px solid var(--border-color)', margin: '0' },
   sectionHead: {
-    fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)',
-    textTransform: 'uppercase', letterSpacing: '0.6px',
-    padding: '10px 0 6px',
+    fontSize: '10px', fontWeight: 700, color: '#ccc',
+    textTransform: 'uppercase', letterSpacing: '0.7px',
+    padding: '12px 16px 6px',
   },
   mono: {
-    fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '12px', resize: 'vertical',
+    fontFamily: 'Courier New, monospace', fontSize: '12px', resize: 'vertical',
     background: 'var(--input-bg)', border: '1px solid var(--border-color)', color: 'var(--text-main)',
-    padding: '8px 12px', borderRadius: '6px', outline: 'none', width: '100%', boxSizing: 'border-box', lineHeight: 1.5
+    padding: '8px 10px', borderRadius: 0, outline: 'none', width: '100%'
   },
   codeBlk: {
-    fontFamily: 'SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '12px', resize: 'vertical',
-    background: '#111827', color: '#f3f4f6', border: '1px solid var(--border-color)',
-    padding: '10px 12px', borderRadius: '6px', outline: 'none', width: '100%', boxSizing: 'border-box', lineHeight: 1.5
+    fontFamily: 'Courier New, monospace', fontSize: '12px', resize: 'vertical',
+    background: '#111', color: 'var(--text-main)', border: '1px solid var(--border-color)',
+    padding: '10px 12px', borderRadius: 0, outline: 'none', width: '100%'
   },
   spin: { animation: 'sp 1s linear infinite' }
 };
@@ -157,8 +127,8 @@ function PickerButton({ onPicked, nodeId }) {
 
   if (st === 'pending') return (
     <button onClick={cancel} style={{
-      padding: '2px 6px', background: '#3b82f6', border: 'none',
-      borderRadius: 0, fontSize: '10px', fontWeight: 600, color: '#fff',
+      padding: '4px 9px', background: '#3b82f6', border: 'none',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#fff',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0
     }}>
       <Loader size={10} style={{ animation: 'sp 1s linear infinite' }} />
@@ -168,8 +138,8 @@ function PickerButton({ onPicked, nodeId }) {
 
   if (st === 'active') return (
     <button onClick={cancel} style={{
-      padding: '2px 6px', background: '#3b82f6', border: 'none',
-      borderRadius: 0, fontSize: '10px', fontWeight: 600, color: '#fff',
+      padding: '4px 9px', background: '#3b82f6', border: 'none',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#fff',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0
     }}>
       <Loader size={10} style={{ animation: 'sp 1s linear infinite' }} />
@@ -185,8 +155,8 @@ function PickerButton({ onPicked, nodeId }) {
 
   return (
     <button onClick={start} style={{
-      padding: '2px 6px', background: 'var(--border-color)', border: 'none',
-      borderRadius: 0, fontSize: '10px', fontWeight: 600, color: 'var(--text-main)',
+      padding: '4px 9px', background: 'var(--border-color)', border: 'none',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: 'var(--text-main)',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
       flexShrink: 0, whiteSpace: 'nowrap'
     }}>
@@ -252,7 +222,7 @@ function Sec({ title }) {
 // ── Field block (padding wrapper) ─────────────────────────────────────────────
 
 function Fields({ children }) {
-  return <div style={{ padding: '0 0 14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>{children}</div>;
+  return <div style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>{children}</div>;
 }
 
 // ── Label + input shorthand ───────────────────────────────────────────────────
@@ -266,457 +236,15 @@ function F({ label, icon: Icon, children }) {
   );
 }
 
-// ── MCP Node Configuration Section ───────────────────────────────────────────
-
-function McpConfigSection({ d, ch, set, showToast }) {
-  const [testStatus, setTestStatus] = useState('idle'); // idle | running | done | error
-  const [testOutput, setTestOutput] = useState(null);
-
-  const serverId = d.mcpServer || 'excel';
-  const mode = d.mcpMode || (d.mcpTool && d.mcpTool !== 'all' ? 'direct' : 'provider');
-
-  const runTest = async () => {
-    setTestStatus('running');
-    setTestOutput(null);
-    try {
-      const toolToRun = d.mcpTool || (serverId === 'excel' ? 'list_sheets' : 'read_file');
-      let args = {};
-      if (d.mcpArguments) {
-        try { args = JSON.parse(d.mcpArguments); } catch (e) { args = {}; }
-      }
-      if (d.workbookPath) args.workbookPath = d.workbookPath;
-      if (d.filePath) args.filePath = d.filePath;
-      if (d.sheet) args.sheet = d.sheet;
-      if (d.range) args.range = d.range;
-      if (d.cell) args.cell = d.cell;
-      if (d.value !== undefined && d.value !== '') args.value = d.value;
-      if (d.formula) args.formula = d.formula;
-      if (d.tableName) args.tableName = d.tableName;
-      if (d.macroName) args.macroName = d.macroName;
-      if (d.sheetName) args.sheetName = d.sheetName;
-
-      const res = await fetch('http://localhost:8000/mcp/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          server_id: serverId,
-          tool: toolToRun,
-          arguments: args
-        })
-      });
-      const data = await res.json();
-      setTestStatus(data.success ? 'done' : 'error');
-      setTestOutput(data);
-    } catch (err) {
-      setTestStatus('error');
-      setTestOutput({ success: false, error: err.message });
-    }
-  };
-
-  return (
-    <>
-      <Sec title="Model Context Protocol (MCP) Configuration" />
-      <Fields>
-        {/* Server Selection */}
-        <F label="MCP Server Selection" icon={Server}>
-          <select 
-            name="mcpServer" 
-            value={serverId} 
-            onChange={(e) => {
-              ch(e);
-              const sid = e.target.value;
-              if (sid === 'excel') {
-                set('label', 'Excel MCP');
-                set('icon', 'FileSpreadsheet');
-                set('mcpTool', 'get_values');
-                set('outputVar', 'excel_data');
-              } else if (sid === 'playwright') {
-                set('label', 'Playwright MCP');
-                set('icon', 'Globe');
-                set('mcpTool', 'navigate');
-                set('outputVar', 'browser_data');
-              } else if (sid === 'mssql') {
-                set('label', 'SQL Server MCP');
-                set('icon', 'Database');
-                set('mcpTool', 'execute_query');
-                set('outputVar', 'sql_records');
-              } else if (sid === 'sqlite') {
-                set('label', 'SQLite MCP');
-                set('icon', 'Database');
-                set('mcpTool', 'read_query');
-                set('outputVar', 'sql_data');
-              } else if (sid === 'filesystem') {
-                set('label', 'Filesystem MCP');
-                set('icon', 'Folder');
-                set('mcpTool', 'read_file');
-                set('outputVar', 'file_data');
-              }
-            }} 
-            style={{ ...S.inp, fontWeight: 600 }}
-          >
-            <option value="excel">Excel Automation MCP (sbroenne/mcp-server-excel)</option>
-            <option value="mssql">SQL Server & Database MCP (SSMS Kunal_DB)</option>
-            <option value="playwright">Invisible Playwright MCP (Browser)</option>
-            <option value="filesystem">Local Filesystem MCP</option>
-            <option value="sqlite">SQLite Database MCP</option>
-            <option value="aws-documentation">AWS Documentation Server</option>
-            <option value="fetch">Web Fetch & Markdown Search MCP</option>
-            <option value="github">GitHub MCP Server</option>
-          </select>
-        </F>
-
-        {/* Server Info Card */}
-        <div style={{
-          background: 'var(--input-bg)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '6px',
-          padding: '10px 12px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: serverId === 'excel' ? '#107c41' : 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              {serverId === 'excel' && <FileSpreadsheet size={13} color="#107c41" />}
-              {serverId === 'mssql' && <Database size={13} color="#ea580c" />}
-              {serverId === 'playwright' && <Globe size={13} color="#ec4899" />}
-              {serverId === 'sqlite' && <Database size={13} color="#8b5cf6" />}
-              {serverId === 'filesystem' && <Folder size={13} color="#10b981" />}
-              {serverId === 'excel' ? 'Excel MCP Server (sbroenne)' : serverId === 'mssql' ? 'SQL Server & Database MCP' : serverId.toUpperCase()}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', color: '#10b981', fontWeight: 600 }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }}></span> Connected
-            </span>
-          </div>
-
-          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            {serverId === 'excel' && 'Native Microsoft Excel automation server (sbroenne/mcp-server-excel). Controls spreadsheets, ranges, tables, formulas, Power Query, and macros.'}
-            {serverId === 'mssql' && 'Enterprise SQL Server (SSMS), Kunal_DB, PostgreSQL, MySQL database connection for queries, tables, and schemas.'}
-            {serverId === 'playwright' && 'Invisible browser automation server with accessibility-tree snapshots and stealth navigation.'}
-            {serverId === 'sqlite' && 'SQLite database query protocol for fast local database reads and writes.'}
-            {serverId === 'filesystem' && 'Direct filesystem access protocol for reading and modifying files securely.'}
-            {!['excel', 'mssql', 'playwright', 'sqlite', 'filesystem'].includes(serverId) && 'Model Context Protocol server integrated into workflow engine.'}
-          </span>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
-            <span style={{ fontFamily: 'monospace' }}>
-              {serverId === 'excel' ? 'npx @sbroenne/mcp-server-excel' : 'uvx mcp-server'}
-            </span>
-            {serverId === 'excel' && (
-              <a 
-                href="https://github.com/sbroenne/mcp-server-excel" 
-                target="_blank" 
-                rel="noreferrer" 
-                style={{ color: '#107c41', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '3px', fontWeight: 600 }}
-              >
-                GitHub <ExternalLink size={10} />
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* Operating Mode Selector */}
-        <div style={S.fld}>
-          <label style={S.lbl}><Activity size={10} /> Node Mode</label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: 'var(--input-bg)', padding: '4px', border: '1px solid var(--border-color)', borderRadius: '4px' }}>
-            <button
-              type="button"
-              onClick={() => { set('mcpMode', 'provider'); set('mcpTool', 'all'); }}
-              style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px',
-                padding: '8px 6px', fontSize: '10.5px', fontWeight: 600, border: 'none', cursor: 'pointer',
-                background: mode === 'provider' ? 'var(--rose)' : 'transparent',
-                color: mode === 'provider' ? '#ffffff' : 'var(--text-muted)',
-                borderRadius: '3px', transition: 'all 0.15s ease'
-              }}
-            >
-              <span>LLM Tool Provider</span>
-              <span style={{ fontSize: '8.5px', opacity: 0.85 }}>All Tools for Agent</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { set('mcpMode', 'direct'); if (d.mcpTool === 'all' || !d.mcpTool) set('mcpTool', serverId === 'excel' ? 'get_values' : 'read_file'); }}
-              style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px',
-                padding: '8px 6px', fontSize: '10.5px', fontWeight: 600, border: 'none', cursor: 'pointer',
-                background: mode === 'direct' ? '#10b981' : 'transparent',
-                color: mode === 'direct' ? '#ffffff' : 'var(--text-muted)',
-                borderRadius: '3px', transition: 'all 0.15s ease'
-              }}
-            >
-              <span>Direct Execution</span>
-              <span style={{ fontSize: '8.5px', opacity: 0.85 }}>Run Single Action</span>
-            </button>
-          </div>
-        </div>
-
-        {mode === 'provider' && (
-          <div style={{ padding: '10px', background: 'var(--input-bg)', borderRadius: '4px', border: '1px solid var(--border-color)', fontSize: '10.5px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            <strong style={{ color: 'var(--text-main)', display: 'block', marginBottom: '4px' }}>Connect to LLM / Agent:</strong>
-            Connect this node to an LLM node (<code style={{ background: 'var(--bg-color)', padding: '1px 4px' }}>Chain</code>) or Agent node (<code style={{ background: 'var(--bg-color)', padding: '1px 4px' }}>DeepAgent</code>).
-            The AI model will autonomously discover and invoke all tools from this MCP server!
-          </div>
-        )}
-
-        {mode === 'direct' && (
-          <>
-            {/* Tool Selection */}
-            <F label="Select MCP Tool" icon={Code}>
-              <select name="mcpTool" value={d.mcpTool || (serverId === 'excel' ? 'get_values' : 'read_file')} onChange={ch} style={S.inp}>
-                {serverId === 'excel' && (
-                  <>
-                    <optgroup label="Range & Cells">
-                      <option value="get_values">get_values — Read Range (2D Array)</option>
-                      <option value="set_values">set_values — Write Values / 2D Array to Range</option>
-                      <option value="read_cell">read_cell — Read Single Cell Value</option>
-                      <option value="write_cell">write_cell — Write to Single Cell</option>
-                      <option value="get_formulas">get_formulas — Read Formulas in Range</option>
-                      <option value="set_formulas">set_formulas — Set Range Formula (=SUM...)</option>
-                    </optgroup>
-                    <optgroup label="Excel Tables">
-                      <option value="create_table">create_table — Convert Range to Excel Table</option>
-                      <option value="read_table">read_table — Read Table Rows as JSON Records</option>
-                    </optgroup>
-                    <optgroup label="Worksheets & Workbook">
-                      <option value="list_sheets">list_sheets — List Worksheet Names</option>
-                      <option value="add_sheet">add_sheet — Create New Worksheet</option>
-                      <option value="open_workbook">open_workbook — Open Excel (.xlsx) File</option>
-                      <option value="save_workbook">save_workbook — Save Active Workbook</option>
-                    </optgroup>
-                    <optgroup label="Advanced Automation">
-                      <option value="run_macro">run_macro — Run VBA Macro</option>
-                      <option value="refresh_power_query">refresh_power_query — Refresh Power Query</option>
-                    </optgroup>
-                  </>
-                )}
-                {serverId === 'playwright' && (
-                  <>
-                    <option value="navigate">navigate — Go to Webpage URL</option>
-                    <option value="click">click — Click Element Locator</option>
-                    <option value="fill">fill — Type Text into Input</option>
-                    <option value="screenshot">screenshot — Capture Page Screenshot</option>
-                    <option value="get_accessibility_snapshot">get_accessibility_snapshot — Inspect Accessibility Tree</option>
-                  </>
-                )}
-                {serverId === 'filesystem' && (
-                  <>
-                    <option value="read_file">read_file — Read File Contents</option>
-                    <option value="write_file">write_file — Write File</option>
-                    <option value="list_directory">list_directory — List Directory Items</option>
-                  </>
-                )}
-                {serverId === 'mssql' && (
-                  <>
-                    <option value="execute_query">execute_query — Execute SQL Query (SELECT, UPDATE)</option>
-                    <option value="list_tables">list_tables — List All Database Tables</option>
-                    <option value="describe_table">describe_table — Get Table Schema Columns</option>
-                  </>
-                )}
-                {serverId === 'sqlite' && (
-                  <>
-                    <option value="read_query">read_query — Execute SQL SELECT</option>
-                    <option value="write_query">write_query — Execute SQL Write</option>
-                  </>
-                )}
-                {serverId === 'aws-documentation' && (
-                  <>
-                    <option value="search_aws_documentation">search_aws_documentation — Search AWS Docs</option>
-                    <option value="get_aws_service_guide">get_aws_service_guide — Get Service Guide</option>
-                  </>
-                )}
-                {serverId === 'fetch' && (
-                  <>
-                    <option value="fetch">fetch — Fetch URL to Clean Markdown</option>
-                  </>
-                )}
-              </select>
-            </F>
-
-            {/* Dynamic Parameter Inputs */}
-            {serverId === 'excel' && (
-              <>
-                <F label="Workbook File Path" icon={FileText}>
-                  <input type="text" name="workbookPath" placeholder="C:/data/report.xlsx or [file_variable] (optional)" value={d.workbookPath || ''} onChange={ch} style={S.inp} />
-                </F>
-
-                <Row>
-                  <F label="Sheet Name">
-                    <input type="text" name="sheet" placeholder="Sheet1 (defaults to active)" value={d.sheet || ''} onChange={ch} style={S.inp} />
-                  </F>
-                  {['read_cell', 'write_cell'].includes(d.mcpTool) ? (
-                    <F label="Cell Coordinate">
-                      <input type="text" name="cell" placeholder="A1 or B5" value={d.cell || ''} onChange={ch} style={S.inp} />
-                    </F>
-                  ) : (
-                    <F label="Range">
-                      <input type="text" name="range" placeholder="A1:D20" value={d.range || ''} onChange={ch} style={S.inp} />
-                    </F>
-                  )}
-                </Row>
-
-                {['write_cell', 'set_values'].includes(d.mcpTool) && (
-                  <F label="Value / 2D Array" icon={Code}>
-                    <textarea 
-                      name="value" 
-                      placeholder={'Simple text value, number, or JSON 2D array e.g. [["Name","Score"],["Alice",95]]'} 
-                      value={d.value || ''} 
-                      onChange={ch} 
-                      rows={3} 
-                      style={S.mono} 
-                    />
-                  </F>
-                )}
-
-                {d.mcpTool === 'set_formulas' && (
-                  <F label="Formula Expression" icon={Code}>
-                    <input type="text" name="formula" placeholder="=SUM(A1:A10)" value={d.formula || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-
-                {['create_table', 'read_table'].includes(d.mcpTool) && (
-                  <F label="Excel Table Name" icon={Table}>
-                    <input type="text" name="tableName" placeholder="SalesTable" value={d.tableName || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-
-                {d.mcpTool === 'run_macro' && (
-                  <F label="Macro Name" icon={Zap}>
-                    <input type="text" name="macroName" placeholder="Module1.ProcessData" value={d.macroName || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-
-                {d.mcpTool === 'add_sheet' && (
-                  <F label="New Sheet Name" icon={FileSpreadsheet}>
-                    <input type="text" name="sheetName" placeholder="QuarterlyReport" value={d.sheetName || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-              </>
-            )}
-
-            {serverId === 'playwright' && (
-              <>
-                <F label="URL" icon={Globe}>
-                  <input type="text" name="url" placeholder="https://example.com" value={d.url || ''} onChange={ch} style={S.inp} />
-                </F>
-                {['click', 'fill'].includes(d.mcpTool) && (
-                  <F label="Selector / Ref" icon={Target}>
-                    <input type="text" name="selector" placeholder="button[type=submit] or [ref=e42]" value={d.selector || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-              </>
-            )}
-
-            {serverId === 'filesystem' && (
-              <>
-                <F label="Path" icon={Folder}>
-                  <input type="text" name="path" placeholder="C:/workspace/data.txt or ." value={d.path || ''} onChange={ch} style={S.inp} />
-                </F>
-                {d.mcpTool === 'write_file' && (
-                  <F label="Content" icon={Code}>
-                    <textarea name="content" placeholder="Content to write..." value={d.content || ''} onChange={ch} rows={3} style={S.mono} />
-                  </F>
-                )}
-              </>
-            )}
-
-            {/* Custom JSON Arguments */}
-            <F label="Custom JSON Arguments (Advanced)" icon={Code}>
-              <textarea
-                name="mcpArguments"
-                placeholder='{"key": "value"}'
-                value={d.mcpArguments || ''}
-                onChange={ch}
-                rows={2}
-                style={S.mono}
-              />
-              <span style={S.hint}>Optional: Override or add raw parameters directly as JSON.</span>
-            </F>
-          </>
-        )}
-
-        {/* Output Variable */}
-        <F label="Output Variable Name" icon={Hash}>
-          <input
-            type="text"
-            name="outputVar"
-            placeholder={serverId === 'excel' ? 'excel_data' : 'mcp_result'}
-            value={d.outputVar || ''}
-            onChange={ch}
-            style={S.inp}
-          />
-          <span style={S.hint}>Stored in context as <code style={{ background: 'var(--input-bg)', color: 'var(--text-main)', padding: '1px 4px' }}>[{d.outputVar || (serverId === 'excel' ? 'excel_data' : 'mcp_result')}]</code> for downstream LLM prompts.</span>
-        </F>
-
-        {/* Test Tool Call Button */}
-        <div style={{ marginTop: '4px' }}>
-          <button
-            type="button"
-            onClick={runTest}
-            disabled={testStatus === 'running'}
-            style={{
-              width: '100%',
-              padding: '9px 12px',
-              background: serverId === 'excel' ? '#107c41' : 'var(--rose)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '4px',
-              fontSize: '11px',
-              fontWeight: 600,
-              cursor: testStatus === 'running' ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              opacity: testStatus === 'running' ? 0.7 : 1
-            }}
-          >
-            {testStatus === 'running' ? <Loader size={13} className="spin-anim" /> : <Play size={12} fill="#ffffff" />}
-            {testStatus === 'running' ? 'Executing MCP Tool...' : `Test Execute ${d.mcpTool || 'Tool'}`}
-          </button>
-        </div>
-
-        {/* Test Result Display */}
-        {testOutput && (
-          <div style={{
-            marginTop: '8px',
-            padding: '10px',
-            background: 'var(--input-bg)',
-            border: `1px solid ${testStatus === 'done' ? '#10b981' : '#ef4444'}`,
-            borderRadius: '4px',
-            fontSize: '10.5px'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontWeight: 700, color: testStatus === 'done' ? '#10b981' : '#ef4444' }}>
-                {testStatus === 'done' ? '✓ Execution Success' : '✗ Execution Failed'}
-              </span>
-              <button 
-                type="button" 
-                onClick={() => setTestOutput(null)} 
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '11px' }}
-              >
-                ✕
-              </button>
-            </div>
-            <pre style={{ margin: 0, maxHeight: '140px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '10px', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-              {JSON.stringify(testOutput.output || testOutput.result || testOutput, null, 2)}
-            </pre>
-          </div>
-        )}
-      </Fields>
-    </>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Panel
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function PropertiesPanel(props) { 
-  const { selectedNodeId, nodes, setNodes, width } = props;
-  const [tab, setTab] = useState('Parameters');
+  const { selectedNodeId, nodes, setNodes, width, onClose } = props;
+  const [tab, setTab] = useState('config');
   const [openWindows, setOpenWindows] = useState([]);
   const [loadingWindows, setLoadingWindows] = useState(false);
-  const [showMoreDesc, setShowMoreDesc] = useState(false);
 
   const fetchWindows = async () => {
     setLoadingWindows(true);
@@ -732,44 +260,16 @@ export default function PropertiesPanel(props) {
 
   const node = nodes?.find(n => n.id === selectedNodeId);
 
-  if (!node) return (
-    <aside className="inspector">
-      <div className="panel-heading">
-        <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Settings size={14} /> Node details</h2>
-        <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><span style={{ fontSize: '14px' }}>✕</span></button>
-      </div>
-      <div className="empty-inspector">
-        <MousePointer size={24} />
-        <p style={{ fontSize: '12px' }}>No node selected</p>
-      </div>
-    </aside>
-  );
+  if (!node) return null;
 
-  const set = (name, val) => setNodes(nds => nds.map(n => {
-    if (n.id !== node.id) return n;
-    const updatedData = { ...n.data, [name]: val };
-    if (name === 'apiKey' && typeof val === 'string' && val.trim().startsWith('gsk_')) {
-      if (updatedData.provider !== 'groq') {
-        updatedData.provider = 'groq';
-        if (!updatedData.model || updatedData.model.startsWith('gpt-')) {
-          updatedData.model = 'llama-3.3-70b-versatile';
-        }
-      }
-    }
-    return { ...n, data: updatedData };
-  }));
+  const set = (name, val) => setNodes(nds => nds.map(n =>
+    n.id === node.id ? { ...n, data: { ...n.data, [name]: val } } : n
+  ));
   const ch = e => set(e.target.name, e.target.value);
 
-  const t = node.data.type || '';
+  const t = node.data.type;
   const d = node.data;
   const isBr = t?.startsWith('browser_');
-  
-  let kind = 'code';
-  if (t.startsWith('logic_') || t.startsWith('flow_') || t === 'condition') kind = 'logic';
-  else if (['subagent', 'langgraph_tool', 'human', 'chain', 'structured_output', 'deep_agent'].includes(t)) kind = 'agent';
-  else if (['mcp_tool', 'mcp_server', 'mcp_node', 'mcp'].includes(t)) kind = 'mcp';
-  else if (t.startsWith('browser_') || t.startsWith('win_') || t.includes('automation')) kind = 'automation';
-  else if (t === 'trigger') kind = 'trigger';
 
   const NEEDS_SEL = [
     'browser_click','browser_double_click','browser_right_click',
@@ -781,597 +281,648 @@ export default function PropertiesPanel(props) {
     'browser_element_exists','browser_file_upload',
   ];
 
-  if (t === 'custom_workflow') {
-    const isCaptured = props.captureNodeId === d.id;
-    return (
-      <aside className="inspector">
-        <div className="panel-heading" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Settings size={16} style={{ color: 'var(--text-main)' }} />
-          <input 
-            type="text" 
-            name="label" 
-            value={d.label || 'Custom Workflow'} 
-            onChange={ch} 
-            style={{ 
-              fontSize: '16px', fontWeight: 600, background: 'transparent', 
-              border: 'none', width: '100%', outline: 'none', color: 'var(--text-main)', 
-              fontFamily: 'var(--font-display)', padding: 0
-            }} 
-            placeholder="Workflow Name" 
-          />
-          <button onClick={() => props.setSelectedNodeId?.(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}>
-            <span style={{ fontSize: '14px' }}>✕</span>
-          </button>
-        </div>
-        
-        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flex: 1, gap: '20px' }}>
-          
-          <div style={{ 
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', 
-            background: 'var(--panel-bg)', 
-            borderRadius: '12px', border: '1px solid var(--border-color)',
-            transition: 'all 0.2s'
-          }}>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>Capture Mode</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Auto-add dropped actions to this workflow</div>
-            </div>
-            
-            <div 
-              onClick={() => props.setCaptureNodeId(!isCaptured ? d.id : null)}
-              style={{ 
-                width: '40px', height: '24px', background: isCaptured ? 'var(--success)' : 'var(--border-color)',
-                borderRadius: '99px', position: 'relative', cursor: 'pointer', transition: 'background 0.3s'
-              }}
-            >
-               <div style={{ 
-                 position: 'absolute', top: '3px', left: isCaptured ? '19px' : '3px', 
-                 width: '18px', height: '18px', background: '#fff', borderRadius: '50%',
-                 transition: 'left 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-               }}></div>
-            </div>
-          </div>
-          
-          <div 
-            style={{ 
-              flex: 1, border: 'none', borderRadius: '0', 
-              display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px 0', 
-              background: 'transparent', overflowY: 'auto'
-            }}
-            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const typeStr = e.dataTransfer.getData('application/reactflow');
-              if (!typeStr) return;
-              try {
-                const nodeData = JSON.parse(typeStr);
-                const newAction = { id: `act-${Date.now()}`, type: nodeData.type, label: nodeData.label || nodeData.type };
-                const currentChildren = d.children || [];
-                set('children', [...currentChildren, newAction]);
-              } catch(err) {}
-            }}
-          >
-            {(!d.children || d.children.length === 0) && (
-              <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.6, padding: '20px' }}>
-                <div style={{ marginBottom: '12px', opacity: 0.5 }}><MousePointer size={24} /></div>
-                No actions yet.<br/>Drag and drop actions here from the sidebar.
-              </div>
-            )}
-            {(d.children || []).map((act, i) => (
-              <div key={act.id} style={{ 
-                display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', 
-                background: 'var(--panel-bg)', borderRadius: '6px', border: '1px solid var(--border-color)', 
-                fontSize: '12px', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' 
-              }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-muted)', width: '18px' }}>{i + 1}.</span>
-                <span style={{ flex: 1, fontWeight: 500, color: 'var(--text-main)' }}>{act.label || act.type}</span>
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <button title="Cut" onClick={() => { window.__clipboard_action = JSON.stringify(act); set('children', d.children.filter(x => x.id !== act.id)); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: '4px', borderRadius: '4px' }} className="hover-bg"><Scissors size={13} /></button>
-                  <button title="Copy" onClick={() => { window.__clipboard_action = JSON.stringify(act); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: '4px', borderRadius: '4px' }} className="hover-bg"><Copy size={13}/></button>
-                  <button title="Delete" onClick={() => set('children', d.children.filter(x => x.id !== act.id))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--rose)', display: 'flex', padding: '4px', borderRadius: '4px' }} className="hover-bg-rose"><Trash2 size={13}/></button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </aside>
-    );
-  }
-
   return (
-    <aside className="inspector" style={{ width: width ? `${Math.min(width, 380)}px` : '340px', minWidth: '320px', maxWidth: '380px', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      <div className="panel-heading" style={{ height: '46px', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ 
-            borderRadius: '4px', 
-            background: kind === 'mcp' && d.mcpServer === 'excel' ? 'rgba(16, 124, 65, 0.15)' : 'var(--rose-soft)', 
-            padding: '3px 8px', 
-            fontSize: '9px', 
-            fontWeight: 700, 
-            textTransform: 'uppercase', 
-            color: kind === 'mcp' && d.mcpServer === 'excel' ? '#107c41' : 'var(--rose)', 
-            letterSpacing: '0.5px' 
-          }}>
-            {kind === 'agent' ? 'AI & AGENTS' : kind === 'mcp' ? (d.mcpServer ? `MCP • ${d.mcpServer.toUpperCase()}` : 'MCP SERVER') : kind === 'automation' ? (t.startsWith('win_') ? 'WINDOWS' : 'BROWSER') : kind}
-          </span>
-          <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.4px' }}>
-            NODE {d.number || '00'}
-          </span>
-        </div>
-        <button 
-          onClick={() => props.setSelectedNodeId?.(null)} 
-          title="Close details"
-          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px' }}
-        >
-          <span style={{ fontSize: '14px', lineHeight: 1 }}>✕</span>
-        </button>
-      </div>
+    <div style={{
+      width: width ? `${width}px` : '340px',
+      flexShrink: 0,
+      borderLeft: '1px solid var(--border-color)',
+      background: 'var(--panel-bg)',
+      color: 'var(--text-main)',
+      display: 'flex',
+      flexDirection: 'column',
+      overflowY: 'auto'
+    }}>
 
-      <div style={{ padding: '12px 16px 10px', borderBottom: '1px solid var(--border-color)', background: 'var(--panel-bg)' }}>
-        <input
-          type="text"
-          name="label"
-          value={d.label || ''}
-          onChange={ch}
-          placeholder="Node name"
-          title="Click to rename node"
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '15px',
-            fontWeight: 700,
-            color: 'var(--text-main)',
-            background: 'transparent',
-            border: '1px solid transparent',
-            borderRadius: '4px',
-            padding: '2px 4px',
-            margin: '0 -4px',
-            width: '100%',
-            outline: 'none',
-            transition: 'all 0.15s ease',
-          }}
-          onFocus={(e) => { e.target.style.borderColor = 'var(--border-color)'; e.target.style.background = 'var(--input-bg)'; }}
-          onBlur={(e) => { e.target.style.borderColor = 'transparent'; e.target.style.background = 'transparent'; }}
-        />
-        {d.desc ? (
-          <div style={{ margin: '4px 0 0 0' }}>
-            <p 
-              style={{ 
-                margin: 0, 
-                fontSize: '11px', 
-                color: 'var(--text-muted)', 
-                lineHeight: 1.45,
-                wordBreak: 'break-word',
-                ...(showMoreDesc ? {} : {
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                })
-              }}
-            >
-              {d.desc}
-            </p>
-            {d.desc.length > 70 && (
-              <button
-                type="button"
-                onClick={() => setShowMoreDesc(!showMoreDesc)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  marginTop: '3px',
-                  fontSize: '10.5px',
-                  fontWeight: 600,
-                  color: 'var(--rose, #ec4899)',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  outline: 'none'
-                }}
-              >
-                {showMoreDesc ? 'Show less ▲' : 'Show more ▼'}
-              </button>
-            )}
-          </div>
-        ) : (
-          <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            Configure node properties
-          </p>
+      {/* Tabs & Controls */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', flexShrink: 0, alignItems: 'center' }}>
+        {[['config', 'Configuration'], ['status', 'Live Status']].map(([id, lbl]) => (
+          <div key={id} onClick={() => setTab(id)} style={{
+            flex: 1, padding: '12px 0', textAlign: 'center',
+            fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+            borderBottom: tab === id ? '2px solid var(--text-main)' : '2px solid transparent',
+            color: tab === id ? 'var(--text-main)' : 'var(--text-muted)', transition: 'all 0.12s'
+          }}>{lbl}</div>
+        ))}
+        <button 
+          title="Delete Node" 
+          onClick={() => {
+            setNodes(nds => nds.filter(n => n.id !== node.id));
+            if (onClose) onClose();
+          }} 
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '0 10px', display: 'flex', alignItems: 'center' }}>
+          <Trash2 size={15} />
+        </button>
+        {onClose && (
+          <button
+            title="Close Parameters"
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-muted)',
+              padding: '0 12px 0 2px',
+              display: 'flex',
+              alignItems: 'center',
+              transition: 'color 0.15s ease'
+            }}
+            onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
+            onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
+          >
+            <X size={15} />
+          </button>
         )}
       </div>
 
-      {(() => {
-        const isLLMNode = (t === 'chain' || t === 'langgraph');
-        const availableTabs = isLLMNode ? ['Parameters', 'Code', 'Output'] : ['Parameters', 'Output'];
-        return (
-          <div className="tab-bar" style={{ padding: '0 16px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '4px' }}>
-            {availableTabs.map(tb => (
-              <button 
-                key={tb} 
-                className={`tab ${tab === tb ? 'active' : ''}`} 
-                onClick={() => setTab(tb)}
-                style={{ display: 'flex', alignItems: 'center', gap: '5px' }}
-              >
-                {tb === 'Code' && <Code size={12} />}
-                {tb}
-                {tb === 'Code' && d.useCustomCode && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
-                )}
-              </button>
-            ))}
-          </div>
-        );
-      })()}
+      {tab === 'config' ? (
+        <>
+          {/* ── General (always shown) ── */}
+          <Fields>
+            <div style={{ height: '4px' }} />
+            <F label="Action Name">
+              <input type="text" name="label" value={d.label || ''} onChange={ch} style={S.inp} />
+            </F>
+            <F label="Output Variable Name">
+              <input type="text" name="outputVar" placeholder="e.g. page_text, click_result" value={d.outputVar || ''} onChange={ch} style={S.inp} />
+              <span style={S.hint}>Other nodes can read this via <code style={{ background: 'var(--input-bg)', color: 'var(--text-main)', border: '1px solid var(--border-color)', padding: '1px 4px', borderRadius: 0, fontSize: '10.5px' }}>[variable_name]</code></span>
+            </F>
+          </Fields>
 
-      <div className="inspector-content" style={{ padding: '16px' }}>
-        {tab === 'Parameters' && (
-          <>
-            <div style={{ marginBottom: '14px' }}>
-              <label style={S.lbl}>Output Variable Name</label>
-              <input type="text" name="outputVar" placeholder="e.g. page_text, click_result" value={d.outputVar || ''} onChange={ch} style={{ ...S.inp, marginTop: '5px' }} />
-            </div>
-
-          {/* ══════════ LLM ══════════ */}
-          {(t === 'chain' || t === 'langgraph') && <>
-            <Sec title="LLM Settings" />
-            
-            {/* Custom Code Quick Switch Banner */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '10px 12px',
-              background: d.useCustomCode ? 'rgba(16, 185, 129, 0.08)' : 'var(--input-bg)',
-              border: `1px solid ${d.useCustomCode ? 'var(--success, #10b981)' : 'var(--border-color)'}`,
-              borderRadius: '6px',
-              marginBottom: '12px'
-            }}>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Code size={13} color={d.useCustomCode ? '#10b981' : 'var(--text-muted)'} />
-                  Custom Python Code: {d.useCustomCode ? <span style={{ color: '#10b981', fontWeight: 700 }}>ACTIVE</span> : <span style={{ color: 'var(--text-muted)' }}>DISABLED</span>}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  {d.useCustomCode ? 'Node calls your custom Python function from Code tab' : 'Standard API provider mode'}
-                </div>
-              </div>
-              <button 
-                type="button"
-                onClick={() => setTab('Code')}
-                style={{
-                  background: d.useCustomCode ? '#10b981' : 'var(--panel-bg)',
-                  color: d.useCustomCode ? '#fff' : 'var(--text-main)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '4px',
-                  padding: '4px 10px',
-                  fontSize: '11px',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                {d.useCustomCode ? 'Edit Code ➔' : 'Code Tab ➔'}
-              </button>
-            </div>
+          {/* ══════════ LangChain Chat Model (init_chat_model & Chain) ══════════ */}
+          {(t === 'chain' || t === 'langchain_model') && <>
+            <Sec title="Chat Model Configuration (init_chat_model)" />
             <Fields>
-              <F label="Provider" icon={Sparkles}>
-                <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                  <option value="openai">OpenAI (GPT-4o)</option>
-                  <option value="nvidia">NVIDIA NIM (integrate.api.nvidia.com)</option>
-                  <option value="gemini">Google Gemini</option>
-                  <option value="claude">Anthropic Claude</option>
-                  <option value="groq">Groq (fast)</option>
-                  <option value="azure">Azure OpenAI</option>
-                  <option value="bedrock">AWS Bedrock</option>
-                </select>
+              <Row>
+                <F label="Provider" icon={Sparkles}>
+                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic (Claude)</option>
+                    <option value="google_genai">Google GenAI (Gemini)</option>
+                    <option value="aws">AWS Bedrock</option>
+                    <option value="groq">Groq</option>
+                    <option value="azure">Azure OpenAI</option>
+                    <option value="ollama">Ollama (Local)</option>
+                    <option value="fireworks">Fireworks AI</option>
+                    <option value="nvidia">NVIDIA NIM</option>
+                  </select>
+                </F>
+                <F label="Execution Mode">
+                  <select name="mode" value={d.mode || 'invoke'} onChange={ch} style={S.inp}>
+                    <option value="invoke">Invoke (Standard)</option>
+                    <option value="stream">Stream (Chunks)</option>
+                    <option value="batch">Batch (Multi-Prompt)</option>
+                    <option value="bind_tools">Bind Tools</option>
+                  </select>
+                </F>
+              </Row>
+              <F label="Model Name" icon={Sparkles}>
+                <input type="text" name="model" placeholder="gpt-4o, claude-3-5-sonnet, gemini-1.5-pro, or [model_var]" value={d.model || ''} onChange={ch} style={S.inp} />
               </F>
-              {d.provider === 'bedrock' ? <>
+              {d.provider === 'bedrock' || d.provider === 'aws' ? <>
                 <PwdField label="AWS Access Key ID" name="awsAccessKeyId" value={d.awsAccessKeyId} onChange={ch} />
                 <PwdField label="AWS Secret Key" name="awsSecretAccessKey" value={d.awsSecretAccessKey} onChange={ch} />
                 <F label="AWS Region" icon={Globe}><input type="text" name="awsRegion" placeholder="us-east-1" value={d.awsRegion || ''} onChange={ch} style={S.inp} /></F>
-              </> : <PwdField label={d.provider === 'nvidia' ? "NVIDIA API Key (nvapi-...)" : "API Key"} name="apiKey" value={d.apiKey} onChange={ch} />}
+              </> : <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />}
               {d.provider === 'azure' && <F label="Azure Endpoint" icon={Globe}><input type="text" name="azureEndpoint" placeholder="https://resource.openai.azure.com/" value={d.azureEndpoint || ''} onChange={ch} style={S.inp} /></F>}
-              <F label="Model" icon={Sparkles}>
-                <input type="text" name="model" placeholder={d.provider === 'nvidia' ? 'stepfun-ai/step-5-preview' : d.provider === 'gemini' ? 'gemini-1.5-pro' : d.provider === 'claude' ? 'claude-3-5-sonnet-20240620' : d.provider === 'groq' ? 'openai/gpt-oss-20b' : 'gpt-4o'} value={d.model || ''} onChange={ch} style={S.inp} />
-                {d.provider === 'nvidia' && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' }}>
-                    {[
-                      { id: 'stepfun-ai/step-5-preview', label: 'StepFun Step-5' },
-                      { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
-                      { id: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1' },
-                      { id: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'Nemotron 70B' }
-                    ].map(m => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => set('model', m.id)}
-                        style={{
-                          fontSize: '10px',
-                          padding: '2px 6px',
-                          background: d.model === m.id ? 'rgba(118, 185, 0, 0.2)' : 'var(--input-bg)',
-                          border: `1px solid ${d.model === m.id ? '#76b900' : 'var(--border-color)'}`,
-                          color: d.model === m.id ? '#76b900' : 'var(--text-muted)',
-                          borderRadius: '3px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+              <Row>
+                <F label="Temperature (0.0 - 1.0)">
+                  <input type="number" step="0.1" name="temperature" placeholder="0.7" value={d.temperature ?? '0.7'} onChange={ch} style={S.inp} />
+                </F>
+                <F label="Max Tokens">
+                  <input type="number" name="max_tokens" placeholder="1000" value={d.max_tokens ?? '1000'} onChange={ch} style={S.inp} />
+                </F>
+              </Row>
+              <Row>
+                <F label="Reasoning Effort">
+                  <select name="reasoning_effort" value={d.reasoning_effort || ''} onChange={ch} style={S.inp}>
+                    <option value="">Default (None)</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </F>
+                <F label="Streaming">
+                  <select name="streaming" value={d.streaming || 'true'} onChange={ch} style={S.inp}>
+                    <option value="true">Enabled</option>
+                    <option value="false">Disabled</option>
+                  </select>
+                </F>
+              </Row>
+              <F label="System Prompt" icon={MessageSquare}>
+                <textarea name="systemPrompt" value={d.systemPrompt || ''} onChange={ch} rows={2} placeholder="You are a helpful assistant..." style={S.mono} />
               </F>
-              <F label="System Prompt" icon={MessageSquare}><textarea name="systemPrompt" value={d.systemPrompt || ''} onChange={ch} rows={2} placeholder="You are a helpful assistant..." style={S.mono} /></F>
               <F label="User Prompt" icon={MessageSquare}>
-                <textarea name="prompt" value={d.prompt || ''} onChange={ch} rows={4} placeholder="Enter prompt. Use [variable] to pass data from previous nodes." style={S.mono} />
-                <span style={S.hint}>Use <code style={{ background: 'var(--input-bg)', color: 'var(--text-main)', border: '1px solid var(--border-color)', padding: '1px 4px', borderRadius: 0, fontSize: '10.5px' }}>[variable_name]</code> to pipe data from other nodes.</span>
+                <textarea name="prompt" value={d.prompt || ''} onChange={ch} rows={4} placeholder="Enter prompt or [variable] to pipe data..." style={S.mono} />
               </F>
-              
-              {/* MCP Tool Calling for LLM */}
-              <div style={{ marginTop: '10px', padding: '12px', background: 'var(--input-bg)', borderRadius: '6px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Server size={13} color="var(--rose)" />
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)' }}>Enable MCP Server Tools</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    name="useMCP"
-                    checked={!!d.useMCP}
-                    onChange={(e) => ch({ target: { name: 'useMCP', type: 'checkbox', checked: e.target.checked, value: e.target.checked } })}
-                    style={{ accentColor: 'var(--rose)', width: '16px', height: '16px', cursor: 'pointer' }}
-                  />
-                </div>
-                
-                {d.useMCP && (
-                  <>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                      Connect an MCP Server so this LLM can discover and invoke external tools autonomously (e.g. read/write Excel, scrape web, query SQL).
-                    </div>
-                    <label style={{ ...S.lbl, marginTop: '4px' }}>Target MCP Server</label>
-                    <select
-                      name="mcpServer"
-                      value={d.mcpServer || 'excel'}
-                      onChange={ch}
-                      style={{ ...S.inp, fontWeight: 600 }}
-                    >
-                      <option value="excel">Excel Automation MCP (sbroenne/mcp-server-excel)</option>
-                      <option value="mssql">SQL Server & Database MCP (SSMS Kunal_DB)</option>
-                      <option value="playwright">Invisible Playwright MCP</option>
-                      <option value="filesystem">Local Filesystem MCP</option>
-                      <option value="sqlite">SQLite Database MCP</option>
-                      <option value="aws-documentation">AWS Documentation Server</option>
-                      <option value="fetch">Web Fetch & Search MCP</option>
-                      <option value="github">GitHub MCP</option>
-                    </select>
-                    
-                    {d.mcpServer === 'playwright' && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Headless Browser</span>
-                        <input type="checkbox" name="headless" checked={d.headless !== false} onChange={(e) => ch({ target: { name: 'headless', type: 'checkbox', checked: e.target.checked, value: e.target.checked } })} style={{ accentColor: 'var(--rose)' }} />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
             </Fields>
           </>}
 
-          {/* ══════════ Deep Agent / Managed Deep Agent ══════════ */}
-          {(t === 'deep_agent' || t === 'managed_deep_agent') && <>
-            <Sec title={t === 'managed_deep_agent' ? "Managed Deep Agent" : "Deep Agent"} />
+          {/* ══════════ LangChain Messages & Multimodal ══════════ */}
+          {t === 'langchain_message' && <>
+            <Sec title="Messages & Multimodal Payload" />
             <Fields>
-              <F label="Model" icon={Sparkles}>
-                <input type="text" name="model" placeholder="google_genai:gemini-3.6-flash" value={d.model || ''} onChange={ch} style={S.inp} />
+              <F label="Role" icon={MessageSquare}>
+                <select name="role" value={d.role || 'human'} onChange={ch} style={S.inp}>
+                  <option value="human">Human (User)</option>
+                  <option value="system">System</option>
+                  <option value="ai">AI (Assistant)</option>
+                  <option value="tool">Tool Output</option>
+                </select>
+              </F>
+              <F label="Text Content">
+                <textarea name="content" rows={3} placeholder="Message text or [variable_name]" value={d.content || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Image URL / Base64 (Optional)" icon={Camera}>
+                <input type="text" name="imageUrl" placeholder="https://example.com/image.png or data:image/jpeg;base64,..." value={d.imageUrl || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Detail Level">
+                <select name="detail" value={d.detail || 'auto'} onChange={ch} style={S.inp}>
+                  <option value="auto">Auto</option>
+                  <option value="low">Low Resolution</option>
+                  <option value="high">High Resolution</option>
+                </select>
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ LangChain Tool Definition ══════════ */}
+          {t === 'langchain_tool' && <>
+            <Sec title="Tool Definition (@tool)" />
+            <Fields>
+              <F label="Tool Name" icon={PenTool}>
+                <input type="text" name="toolName" placeholder="e.g. search_database, send_email" value={d.toolName || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Description (LLM Instruction)">
+                <textarea name="description" rows={2} placeholder="Explains when and how the agent should call this tool" value={d.description || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Args Schema (JSON Schema / Pydantic)">
+                <textarea name="argsSchema" rows={4} placeholder={'{\n  "query": { "type": "string", "description": "Search keyword" }\n}'} value={d.argsSchema || ''} onChange={ch} style={S.mono} />
+              </F>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-main)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={d.returnDirect === true || d.returnDirect === 'true'} onChange={e => set('returnDirect', e.target.checked)} />
+                Return direct to user (bypass further LLM synthesis)
+              </label>
+            </Fields>
+          </>}
+
+          {/* ══════════ LangChain Event Streaming ══════════ */}
+          {t === 'langchain_stream' && <>
+            <Sec title="Event Streaming (v3 Projections)" />
+            <Fields>
+              <F label="Stream Mode" icon={Wifi}>
+                <select name="streamMode" value={d.streamMode || 'messages'} onChange={ch} style={S.inp}>
+                  <option value="messages">Messages (Token by Token)</option>
+                  <option value="values">Values (Full State)</option>
+                  <option value="updates">Node Updates (Deltas)</option>
+                  <option value="custom">Custom Events (astream_events v2/v3)</option>
+                </select>
+              </F>
+              <F label="Filter Projections">
+                <input type="text" name="filterEvents" placeholder="on_chat_model_stream, on_tool_end" value={d.filterEvents || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ LangChain Middleware ══════════ */}
+          {t === 'langchain_middleware' && <>
+            <Sec title="Middleware Catalog & Guardrails" />
+            <Fields>
+              <F label="Middleware Type" icon={Settings}>
+                <select name="middlewareType" value={d.middlewareType || 'retry'} onChange={ch} style={S.inp}>
+                  <option value="retry">Exponential Retry</option>
+                  <option value="pii_redaction">PII Redaction (SSN, Phone, Email)</option>
+                  <option value="call_limit">Model Call Limits</option>
+                  <option value="human_in_the_loop">Human-In-The-Loop Approval</option>
+                  <option value="context_editing">Context Editing / Trimming</option>
+                  <option value="moderation">Content Moderation</option>
+                </select>
+              </F>
+              <F label="Configuration (JSON)">
+                <textarea name="middlewareConfig" rows={4} placeholder={'{\n  "max_retries": 3,\n  "redact_ssn": true\n}'} value={d.middlewareConfig || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ LangChain MCP Adapter ══════════ */}
+          {t === 'langchain_mcp' && <>
+            <Sec title="LangChain MCP Adapter & Fleet" />
+            <Fields>
+              <F label="Connection Type" icon={Server}>
+                <select name="connectionType" value={d.connectionType || 'stdio'} onChange={ch} style={S.inp}>
+                  <option value="stdio">Stdio Process</option>
+                  <option value="sse">SSE (HTTP Server-Sent Events)</option>
+                  <option value="client_group">ClientGroup Fleet</option>
+                </select>
+              </F>
+              <F label="Server Command / SSE URL">
+                <input type="text" name="serverCommand" placeholder="npx -y @modelcontextprotocol/server-excel or http://localhost:8000/sse" value={d.serverCommand || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Environment Variables (JSON)">
+                <textarea name="envVars" rows={2} placeholder={'{"API_KEY": "xxx"}'} value={d.envVars || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Multiagent Subagent ══════════ */}
+          {t === 'multiagent_subagent' && <>
+            <Sec title="Subagent (Supervisor/Worker)" />
+            <Fields>
+              <F label="Agent Role" icon={Bot}>
+                <input type="text" name="agentRole" placeholder="e.g. Researcher, Coder, Reviewer" value={d.agentRole || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Instructions / Persona">
+                <textarea name="instructions" rows={3} placeholder="Specialized prompt for this worker subagent..." value={d.instructions || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Assigned Tools (comma separated)">
+                <input type="text" name="tools" placeholder="web_search, python_interpreter, database_query" value={d.tools || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Delegation Pattern">
+                <select name="pattern" value={d.pattern || 'supervisor'} onChange={ch} style={S.inp}>
+                  <option value="supervisor">Supervisor Pattern</option>
+                  <option value="tool_per_agent">Tool-per-Agent</option>
+                  <option value="async_delegation">3-Tool Async Job Delegation</option>
+                </select>
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Multiagent Handoff ══════════ */}
+          {t === 'multiagent_handoff' && <>
+            <Sec title="Agent Handoff" />
+            <Fields>
+              <F label="Target Agent" icon={GitBranch}>
+                <input type="text" name="targetAgent" placeholder="e.g. BillingAgent, TechSupportAgent" value={d.targetAgent || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Handoff Mechanism">
+                <select name="mechanism" value={d.mechanism || 'command'} onChange={ch} style={S.inp}>
+                  <option value="command">Command Goto (Subgraph Transfer)</option>
+                  <option value="step_prompt">Step-Prompt State Transfer</option>
+                  <option value="shared_state">Shared State Overwrite</option>
+                </select>
+              </F>
+              <F label="State Payload to Forward (JSON)">
+                <textarea name="statePayload" rows={3} placeholder={'{\n  "conversation_history": "[history]",\n  "intent": "escalate"\n}'} value={d.statePayload || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Multiagent Skill ══════════ */}
+          {t === 'multiagent_skill' && <>
+            <Sec title="Agent Skills (Progressive Disclosure)" />
+            <Fields>
+              <F label="Skill Name" icon={Zap}>
+                <input type="text" name="skillName" placeholder="e.g. financial_modeling, data_cleaning" value={d.skillName || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Trigger Condition">
+                <input type="text" name="triggerCondition" placeholder="When user asks for financial calculations..." value={d.triggerCondition || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Progressive Prompt Instructions">
+                <textarea name="skillPrompt" rows={4} placeholder="Full context instructions loaded dynamically upon trigger..." value={d.skillPrompt || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Multiagent Router ══════════ */}
+          {t === 'multiagent_router' && <>
+            <Sec title="Router & Dispatcher" />
+            <Fields>
+              <F label="Routing Strategy" icon={Network}>
+                <select name="strategy" value={d.strategy || 'llm_classifier'} onChange={ch} style={S.inp}>
+                  <option value="llm_classifier">LLM Intent Classifier</option>
+                  <option value="embedding_match">Embedding Semantic Match</option>
+                  <option value="rule_based">Rule / Keyword Regex</option>
+                  <option value="fan_out_send">Fan-Out Send (Parallel Map)</option>
+                </select>
+              </F>
+              <F label="Route Mappings (JSON)">
+                <textarea name="routes" rows={4} placeholder={'{\n  "billing": "BillingSubagent",\n  "technical": "TechSubagent",\n  "general": "GeneralChat"\n}'} value={d.routes || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Multiagent Hybrid Workflow ══════════ */}
+          {t === 'multiagent_workflow' && <>
+            <Sec title="Custom Hybrid Workflow" />
+            <Fields>
+              <F label="Workflow Pipeline" icon={Layers}>
+                <input type="text" name="pipeline" placeholder="Deterministic Retrieval + Agentic Answer" value={d.pipeline || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Stages Definition (JSON)">
+                <textarea name="stages" rows={4} placeholder={'[\n  { "stage": "retrieve", "type": "deterministic" },\n  { "stage": "synthesize", "type": "agentic" }\n]'} value={d.stages || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ LangChain ACP Server ══════════ */}
+          {t === 'langchain_acp' && <>
+            <Sec title="ACP Server (Agent Client Protocol)" />
+            <Fields>
+              <F label="Protocol Mode" icon={Terminal}>
+                <select name="protocolMode" value={d.protocolMode || 'stdio'} onChange={ch} style={S.inp}>
+                  <option value="stdio">Stdio (Zed / Toad Editor Bridge)</option>
+                  <option value="websocket">WebSocket</option>
+                </select>
+              </F>
+              <F label="Export Agent Name">
+                <input type="text" name="agentName" placeholder="HyperflowCodingAgent" value={d.agentName || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ OpenWiki Nodes ══════════ */}
+          {['openwiki', 'openwiki_init', 'openwiki_update', 'openwiki_search', 'openwiki_read', 'openwiki_claims', 'openwiki_visualize'].includes(t) && <>
+            <Sec title="OpenWiki Curated Knowledge" />
+            <Fields>
+              <F label="Mode / Operation" icon={FileText}>
+                <select name="operation" value={d.operation || (t.replace('openwiki_', '') || 'search')} onChange={ch} style={S.inp}>
+                  <option value="search">Ranked Workspace Search</option>
+                  <option value="read">Read Section / Wiki File</option>
+                  <option value="claims">Inspect Grounded Claims & Evidence</option>
+                  <option value="visualize">Export Interactive Markdown & Graph</option>
+                  <option value="update">Update Curated Wiki</option>
+                  <option value="init">Initialize Wiki (OKF v0.2)</option>
+                </select>
+              </F>
+              <F label="Query / Path / Claim ID" icon={Search}>
+                <input type="text" name="query" placeholder="e.g. architecture overview or repo://engine#L10-L40" value={d.query || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Wiki Root Directory">
+                <input type="text" name="wikiDir" placeholder="./openwiki" value={d.wikiDir || './openwiki'} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Provider Integrations Catalog ══════════ */}
+          {['provider_integration', 'provider_swap', 'provider_fallback', 'provider_vectorstore', 'provider_memory'].includes(t) && <>
+            <Sec title="Provider Integrations Gateway" />
+            <Fields>
+              <Row>
+                <F label="Primary Provider" icon={Sparkles}>
+                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="google_genai">Google Cloud / Vertex AI</option>
+                    <option value="aws">AWS Bedrock</option>
+                    <option value="nvidia">NVIDIA NIM</option>
+                    <option value="azure">Microsoft Azure</option>
+                    <option value="ollama">Ollama (Local)</option>
+                    <option value="groq">Groq</option>
+                    <option value="fireworks">Fireworks</option>
+                  </select>
+                </F>
+                <F label="Fallback Provider">
+                  <select name="fallbackProvider" value={d.fallbackProvider || 'groq'} onChange={ch} style={S.inp}>
+                    <option value="groq">Groq</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="ollama">Ollama</option>
+                  </select>
+                </F>
+              </Row>
+              <F label="Model Selection">
+                <input type="text" name="model" placeholder="Primary model name" value={d.model || ''} onChange={ch} style={S.inp} />
               </F>
               <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
-              {t === 'deep_agent' && (
-                <F label="System Prompt" icon={MessageSquare}>
-                  <textarea name="systemPrompt" value={d.systemPrompt || ''} onChange={ch} rows={3} placeholder="You are an expert researcher..." style={S.mono} />
-                </F>
-              )}
-              <F label="Task" icon={Settings}>
-                <textarea name="task" rows={5} placeholder="What is LangGraph? Use {{var}} to pass data." value={d.task || ''} onChange={ch} style={{...S.inp, resize: 'vertical'}} />
-              </F>
-            </Fields>
-            {t === 'managed_deep_agent' && (
-              <>
-                <Sec title="Managed Agent Capabilities" />
-                <Fields>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', background: 'var(--input-bg)', padding: '10px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-main)' }}>
-                      <input type="checkbox" checked={d.mdaMemory || false} onChange={e => ch({ target: { name: 'mdaMemory', value: e.target.checked } })} />
-                      Enable Memory Layers (Agent & User)
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-main)' }}>
-                      <input type="checkbox" checked={d.mdaSandbox || false} onChange={e => ch({ target: { name: 'mdaSandbox', value: e.target.checked } })} />
-                      Enable Sandbox
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-main)' }}>
-                      <input type="checkbox" checked={d.mdaIdentity || false} onChange={e => ch({ target: { name: 'mdaIdentity', value: e.target.checked } })} />
-                      Require Authentication (Identity)
-                    </label>
-                  </div>
-                  <F label="Channels (comma separated)" icon={Globe}>
-                    <input type="text" name="mdaChannels" placeholder="slack, orders" value={d.mdaChannels || ''} onChange={ch} style={S.inp} />
-                  </F>
-                  <F label="Schedules (comma separated)" icon={Timer}>
-                    <input type="text" name="mdaSchedules" placeholder="daily_digest" value={d.mdaSchedules || ''} onChange={ch} style={S.inp} />
-                  </F>
-                </Fields>
-              </>
-            )}
-          </>}
-
-          {/* ══════════ Managed Deep Agent Extensions ══════════ */}
-          {t.startsWith('mda_') && <>
-            <Sec title="MDA Configuration" />
-            <Fields>
-              <F label="Configuration Detail" icon={Settings}>
-                <textarea name="mdaConfig" rows={4} placeholder="Specific JSON or text configuration for this MDA component." value={d.mdaConfig || ''} onChange={ch} style={{...S.inp, resize: 'vertical'}} />
+              <F label="Prompt / Payload">
+                <textarea name="prompt" rows={3} placeholder="Prompt with [variable] interpolation" value={d.prompt || ''} onChange={ch} style={S.mono} />
               </F>
             </Fields>
           </>}
 
-          {(t === 'browser_use' || t === 'mcp_browser') && <>
-            <Sec title={t === 'mcp_browser' ? "MCP Browser Agent" : "Browser Use Agent"} />
+          {/* ══════════ Component Catalog (RAG, Chat, Tool, Middleware, Sandbox) ══════════ */}
+          {['component_rag_pipeline', 'component_chat', 'component_tool', 'component_middleware', 'component_sandbox', 'component_checkpointer', 'component_store', 'component_splitter', 'component_embedding', 'component_vectorstore', 'component_loader', 'component_integration'].includes(t) && <>
+            <Sec title="Component Catalog & Factory" />
             <Fields>
-              {/* Display Mode: Headless vs Headed Toggle */}
-              <div style={S.fld}>
-                <label style={S.lbl}><Monitor size={10} /> Browser Window Mode</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: 'var(--input-bg)', padding: '4px', border: '1px solid var(--border-color)' }}>
-                  <button
-                    type="button"
-                    onClick={() => set('headless', false)}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                      padding: '8px 10px', fontSize: '11px', fontWeight: 600, border: 'none', cursor: 'pointer',
-                      background: (d.headless === false || d.headless === 'false' || (d.headless !== true && d.headless !== 'true')) ? '#10b981' : 'transparent',
-                      color: (d.headless === false || d.headless === 'false' || (d.headless !== true && d.headless !== 'true')) ? '#ffffff' : 'var(--text-muted)',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <Eye size={13} /> Visible (Headed)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => set('headless', true)}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                      padding: '8px 10px', fontSize: '11px', fontWeight: 600, border: 'none', cursor: 'pointer',
-                      background: (d.headless === true || d.headless === 'true') ? '#3b82f6' : 'transparent',
-                      color: (d.headless === true || d.headless === 'true') ? '#ffffff' : 'var(--text-muted)',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <EyeOff size={13} /> Headless (Silent)
-                  </button>
-                </div>
-                <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                  {(d.headless === true || d.headless === 'true')
-                    ? 'Headless Mode: Runs silently in background process.'
-                    : 'Visible Mode: Launches live browser window with live interaction.'}
-                </span>
-              </div>
-
-              {/* Agent Goal / Task */}
-              <F label="Agent Task / Goal" icon={Target}>
-                <textarea
-                  name="task"
-                  rows={4}
-                  placeholder="E.g., Go to amazon.com, search for 'running shoes', and extract the top 3 items with prices..."
-                  value={d.task || ''}
-                  onChange={ch}
-                  style={{ ...S.inp, resize: 'vertical', lineHeight: 1.4 }}
-                />
+              <F label="Component Type" icon={Box}>
+                <select name="componentCategory" value={d.componentCategory || (t.replace('component_', ''))} onChange={ch} style={S.inp}>
+                  <option value="rag_pipeline">End-to-End 6-Stage RAG Pipeline</option>
+                  <option value="chat">Chat Models (150+ Catalog)</option>
+                  <option value="tool">Tools & Toolkits (25+ Categories)</option>
+                  <option value="middleware">Middleware Catalog (60+ Guards)</option>
+                  <option value="sandbox">Sandboxes & Backends (Daytona, E2B, Modal)</option>
+                  <option value="checkpointer">Checkpointer (Sqlite, Postgres, Memory)</option>
+                  <option value="store">Store (LangGraph Key-Value Store)</option>
+                  <option value="splitter">Text Splitter</option>
+                  <option value="embedding">Embedding Models</option>
+                  <option value="vectorstore">Vector Store</option>
+                  <option value="loader">Document Loader</option>
+                </select>
               </F>
+              <F label="Factory Class / Identifier">
+                <input type="text" name="componentClass" placeholder="e.g. ChatOpenAI, RecursiveCharacterTextSplitter, Chroma" value={d.componentClass || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Parameters (JSON)">
+                <textarea name="params" rows={4} placeholder={'{\n  "chunk_size": 1000,\n  "chunk_overlap": 200\n}'} value={d.params || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
 
-              {/* LLM Provider & Model Selection - only for standalone browser_use */}
-              {t === 'browser_use' && (
-                <>
-                  <Row>
-                    <F label="Provider" icon={Sparkles}>
-                      <select
-                        name="provider"
-                        value={d.provider || (d.apiKey?.startsWith('nvapi-') ? 'nvidia' : (d.apiKey?.startsWith('AIza') ? 'gemini' : 'openai'))}
-                        onChange={(e) => {
-                          ch(e);
-                          if (e.target.value === 'nvidia') {
-                            set('model', 'stepfun-ai/step-5-preview');
-                          } else if (e.target.value === 'gemini' && !d.model?.includes('gemini')) {
-                            set('model', 'gemini-1.5-flash');
-                          } else if (e.target.value === 'openai' && !d.model?.includes('gpt')) {
-                            set('model', 'gpt-4o');
-                          }
-                        }}
-                        style={S.inp}
-                      >
-                        <option value="openai">OpenAI</option>
-                        <option value="nvidia">NVIDIA NIM</option>
-                        <option value="gemini">Google Gemini</option>
-                      </select>
-                    </F>
-                    <F label="Model" icon={Cpu}>
-                      {d.provider === 'nvidia' ? (
-                        <input
-                          type="text"
-                          name="model"
-                          placeholder="stepfun-ai/step-5-preview"
-                          value={d.model || ''}
-                          onChange={ch}
-                          style={S.inp}
-                        />
-                      ) : (
-                        <select name="model" value={d.model || (d.provider === 'gemini' || d.apiKey?.startsWith('AIza') ? 'gemini-1.5-flash' : 'gpt-4o')} onChange={ch} style={S.inp}>
-                          {(d.provider === 'gemini' || d.apiKey?.startsWith('AIza')) ? (
-                            <>
-                              <option value="gemini-1.5-flash">gemini-1.5-flash (Fast)</option>
-                              <option value="gemini-1.5-pro">gemini-1.5-pro (Reasoning)</option>
-                              <option value="gemini-2.0-flash">gemini-2.0-flash (Next-Gen)</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="gpt-4o">gpt-4o (Vision / Default)</option>
-                              <option value="gpt-4o-mini">gpt-4o-mini (Fast & Cheap)</option>
-                              <option value="o3-mini">o3-mini (High Reasoning)</option>
-                            </>
-                          )}
-                        </select>
-                      )}
-                    </F>
-                  </Row>
-                  <PwdField label="API Key (OpenAI / NVIDIA / Gemini)" name="apiKey" value={d.apiKey} onChange={ch} />
-                </>
-              )}
+          {/* ══════════ Classic LangChain Nodes (Structured Output, Document, etc.) ══════════ */}
+          {t === 'structured_output' && <>
+            <Sec title="Structured Output" />
+            <Fields>
+              <F label="Target Schema (JSON or Pydantic class)">
+                <textarea name="schema" rows={4} placeholder={'{\n  "name": "string",\n  "sentiment": "positive | negative | neutral",\n  "confidence": "float"\n}'} value={d.schema || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Prompt / Text Input">
+                <textarea name="prompt" rows={3} placeholder="Text to structure or [variable]" value={d.prompt || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
 
-              {t === 'mcp_browser' && (
-                <div style={{ padding: '8px 10px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)', fontSize: '11px', color: '#10b981', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Sparkles size={14} />
-                  <span><strong>AI Connection:</strong> Powered dynamically by connected Context AI. No API key or model needed!</span>
-                </div>
-              )}
+          {t === 'document' && <>
+            <Sec title="Document Loader" />
+            <Fields>
+              <F label="Loader Type" icon={FileText}>
+                <select name="loaderType" value={d.loaderType || 'text'} onChange={ch} style={S.inp}>
+                  <option value="text">Text / Markdown</option>
+                  <option value="pdf">PDF Document</option>
+                  <option value="csv">CSV Spreadsheet</option>
+                  <option value="json">JSON Document</option>
+                  <option value="web">Web Page / URL</option>
+                </select>
+              </F>
+              <F label="File Path or URL">
+                <input type="text" name="source" placeholder="C:\path\to\doc.pdf or https://..." value={d.source || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
 
-              {/* Execution Settings */}
+          {t === 'text_splitter' && <>
+            <Sec title="Text Splitter" />
+            <Fields>
               <Row>
-                <F label="Max Steps" icon={Hash}>
-                  <input
-                    type="number"
-                    name="maxSteps"
-                    min={1}
-                    max={100}
-                    placeholder="25"
-                    value={d.maxSteps || '25'}
-                    onChange={ch}
-                    style={S.inp}
-                  />
+                <F label="Chunk Size">
+                  <input type="number" name="chunkSize" placeholder="1000" value={d.chunkSize || 1000} onChange={ch} style={S.inp} />
                 </F>
-                <F label="Vision Mode" icon={Camera}>
-                  <select
-                    name="useVision"
-                    value={d.useVision !== undefined ? String(d.useVision) : 'true'}
-                    onChange={(e) => set('useVision', e.target.value === 'true')}
-                    style={S.inp}
-                  >
-                    <option value="true">Enabled (Screenshots)</option>
-                    <option value="false">Disabled (DOM only)</option>
+                <F label="Chunk Overlap">
+                  <input type="number" name="chunkOverlap" placeholder="200" value={d.chunkOverlap || 200} onChange={ch} style={S.inp} />
+                </F>
+              </Row>
+              <F label="Input Text or [Variable]">
+                <textarea name="inputText" rows={3} placeholder="[document_content]" value={d.inputText || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'embeddings' && <>
+            <Sec title="Embeddings" />
+            <Fields>
+              <F label="Provider" icon={Zap}>
+                <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
+                  <option value="openai">OpenAI (text-embedding-3-small)</option>
+                  <option value="gemini">Google Gemini Embeddings</option>
+                  <option value="huggingface">HuggingFace / Local</option>
+                  <option value="cohere">Cohere</option>
+                </select>
+              </F>
+              <F label="Model Name">
+                <input type="text" name="model" placeholder="text-embedding-3-small" value={d.model || ''} onChange={ch} style={S.inp} />
+              </F>
+              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
+              <F label="Input Text to Embed">
+                <textarea name="text" rows={2} placeholder="[chunks] or text..." value={d.text || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'retriever' && <>
+            <Sec title="Vector Retriever" />
+            <Fields>
+              <F label="Vector Store" icon={Database}>
+                <select name="storeType" value={d.storeType || 'chroma'} onChange={ch} style={S.inp}>
+                  <option value="chroma">Chroma DB</option>
+                  <option value="pinecone">Pinecone</option>
+                  <option value="qdrant">Qdrant</option>
+                  <option value="pgvector">PGVector</option>
+                  <option value="faiss">FAISS (In-Memory)</option>
+                </select>
+              </F>
+              <F label="Search Query">
+                <input type="text" name="query" placeholder="Search keyword or [user_query]" value={d.query || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Top K Results">
+                <input type="number" name="topK" placeholder="4" value={d.topK || 4} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'memory' && <>
+            <Sec title="Chat Memory" />
+            <Fields>
+              <F label="Memory Type" icon={MemoryStick}>
+                <select name="memoryType" value={d.memoryType || 'buffer'} onChange={ch} style={S.inp}>
+                  <option value="buffer">Conversation Buffer</option>
+                  <option value="window">Buffer Window (Last K turns)</option>
+                  <option value="summary">Conversation Summary</option>
+                  <option value="vector">Vector Store Backed Memory</option>
+                </select>
+              </F>
+              <F label="Session / Thread ID">
+                <input type="text" name="sessionId" placeholder="user_123" value={d.sessionId || 'default'} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Input Message to Store">
+                <textarea name="message" rows={2} placeholder="[user_input] or [ai_response]" value={d.message || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {(t === 'deep_agent' || t === 'managed_deep_agent') && <>
+            <Sec title="Deep Agent (AI Specialist)" />
+            <Fields>
+              <F label="Agent Role & Purpose" icon={Bot}>
+                <input type="text" name="label" placeholder="e.g. Lead Research Agent, Data Cleaner, Support Specialist" value={d.label || ''} onChange={ch} style={S.inp} />
+              </F>
+              <Row>
+                <F label="AI Model" icon={Sparkles}>
+                  <select name="model" value={d.model || 'gpt-4o'} onChange={ch} style={S.inp}>
+                    <option value="gpt-4o">GPT-4o (Smart & Fast)</option>
+                    <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (Best Reasoning)</option>
+                    <option value="gemini-1.5-pro">Gemini 1.5 Pro (Large Context)</option>
+                    <option value="groq/llama-3.3-70b">Llama 3.3 70B (Ultra Fast)</option>
+                  </select>
+                </F>
+                <F label="Agent Mode">
+                  <select name="agentArchitecture" value={d.agentArchitecture || 'autonomous'} onChange={ch} style={S.inp}>
+                    <option value="autonomous">Autonomous (Thinks & executes)</option>
+                    <option value="supervisor">Team Supervisor (Delegates to subagents)</option>
+                    <option value="reviewer">Reviewer (Checks & improves work)</option>
                   </select>
                 </F>
               </Row>
 
-              {/* Custom Instructions / System Prompt */}
-              <F label="Custom Instructions (Optional)" icon={MessageSquare}>
-                <textarea
-                  name="systemPrompt"
-                  rows={2}
-                  placeholder="E.g., Always verify elements before clicking. Never submit checkout forms..."
-                  value={d.systemPrompt || ''}
-                  onChange={ch}
-                  style={S.mono}
-                />
+              <F label="What should this Agent do? (Task / Goal)">
+                <textarea name="goal" rows={3} placeholder="Example: Take user input, research on the web, query the database, and write an Excel summary..." value={d.goal || ''} onChange={ch} style={S.inp} />
+              </F>
+
+              <F label="Personality / Special Instructions (Optional)">
+                <textarea name="systemPrompt" rows={2} placeholder="Optional instructions: Be concise, double-check all numbers, format responses as bullet points..." value={d.systemPrompt || ''} onChange={ch} style={S.inp} />
+              </F>
+
+              <Sec title="Capabilities & Tools (What can it access?)" />
+              <F label="Enable Tools" icon={PenTool}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '6px 0' }}>
+                  {[
+                    { id: 'browser', label: 'Web Browser' },
+                    { id: 'python', label: 'Python / Code' },
+                    { id: 'search_web', label: 'Web Search' },
+                    { id: 'database', label: 'SQL Database' },
+                    { id: 'excel', label: 'Excel MCP' },
+                    { id: 'filesystem', label: 'Local Files' }
+                  ].map(tool => {
+                    const currentTools = (d.tools || 'browser, python, search_web').split(',').map(s => s.trim().toLowerCase());
+                    const isChecked = currentTools.includes(tool.id);
+                    return (
+                      <label key={tool.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer', color: 'var(--text-main)' }}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            let next;
+                            if (e.target.checked) {
+                              next = [...currentTools, tool.id];
+                            } else {
+                              next = currentTools.filter(x => x !== tool.id);
+                            }
+                            ch({ target: { name: 'tools', value: next.join(', ') } });
+                          }}
+                        />
+                        {tool.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </F>
+
+              <Sec title="Smart Memory & Sub-Workers" />
+              <Row>
+                <F label="Remember History?" icon={Database}>
+                  <select name="memoryStore" value={d.memoryStore || 'cross_thread_store'} onChange={ch} style={S.inp}>
+                    <option value="cross_thread_store">Yes (Remember across workflow runs)</option>
+                    <option value="short_term_buffer">Current Run Only</option>
+                    <option value="none">No Memory (Fresh every time)</option>
+                  </select>
+                </F>
+                <F label="Speed vs Depth">
+                  <select name="maxIterations" value={d.maxIterations || '20'} onChange={ch} style={S.inp}>
+                    <option value="10">Fast (Max 10 steps)</option>
+                    <option value="20">Standard (Max 20 steps)</option>
+                    <option value="40">Thorough / Deep (Max 40 steps)</option>
+                  </select>
+                </F>
+              </Row>
+              <F label="Helper Sub-Agents (Optional)">
+                <input type="text" name="subagents" placeholder="e.g. data_researcher, code_writer" value={d.subagents || ''} onChange={ch} style={S.inp} />
+                <span style={S.hint}>Type names of sub-agents this agent can call to help solve parts of the task.</span>
+              </F>
+
+              <Sec title="Inputs & Outputs" />
+              <F label="Input Data (e.g. [previous_step_result])">
+                <input type="text" name="inputContextMap" placeholder="[trigger_data], [last_result]" value={d.inputContextMap || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Save Output As Variable">
+                <input type="text" name="outputVar" placeholder="e.g. agent_summary, research_result" value={d.outputVar || 'agent_result'} onChange={ch} style={S.inp} />
+                <span style={S.hint}>Following nodes can access this answer using <code style={{ background: 'var(--input-bg)', padding: '1px 4px' }}>[{d.outputVar || 'agent_result'}]</code></span>
               </F>
             </Fields>
           </>}
@@ -1394,16 +945,11 @@ export default function PropertiesPanel(props) {
             </Fields>
           </>}
 
-          {/* ══════════ MCP Tool / Server ══════════ */}
-          {(t === 'mcp_tool' || t === 'mcp_server' || t === 'mcp_node' || t === 'mcp') && (
-            <McpConfigSection d={d} ch={ch} set={set} showToast={props.showToast} />
-          )}
-
           {/* ══════════ Browser Session (all browser nodes) ══════════ */}
           {isBr && <>
             <Sec title="Browser Session" />
             <Fields>
-              {(t === 'browser_navigate' || t === 'browser_new_tab' || t === 'browser_record') && (
+              {(t === 'browser_navigate' || t === 'browser_new_tab') && (
                 <F label="URL" icon={Globe}>
                   <input type="text" name="url" placeholder="https://example.com or [url_variable]" value={d.url || ''} onChange={ch} style={S.inp} />
                 </F>
@@ -1698,9 +1244,17 @@ export default function PropertiesPanel(props) {
               <span style={{ fontSize: '11px', fontWeight: 700, color: '#ccc', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 {t === 'script_py' ? 'Python Code' : t === 'script_js' ? 'JavaScript (Node.js)' : 'VBScript'}
               </span>
+              {props.setRightWidth && (
+                <button 
+                  onClick={() => props.setRightWidth(w => w > 400 ? 300 : 700)}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px' }}
+                >
+                  {props.width > 400 ? <><Minimize2 size={12}/> Shrink</> : <><Maximize2 size={12}/> Expand IDE</>}
+                </button>
+              )}
             </div>
             <Fields>
-              <div style={{ height: '240px', border: '1px solid var(--border-color)', borderRadius: '4px', overflow: 'hidden' }}>
+              <div style={{ height: props.width > 400 ? '450px' : '200px', border: '1px solid var(--border-color)' }}>
                 <Editor 
                   height="100%" 
                   defaultLanguage={t === 'script_py' ? 'python' : t === 'script_js' ? 'javascript' : 'vb'} 
@@ -1749,6 +1303,96 @@ export default function PropertiesPanel(props) {
             </Fields>
           </>}
 
+          {/* ══════════ File Operations (readfile) ══════════ */}
+          {t === 'readfile' && <>
+            <Sec title="File Operations" />
+            <Fields>
+              <F label="Operation" icon={FolderSync}>
+                <select name="operation" value={d.operation || 'read'} onChange={ch} style={S.inp}>
+                  <option value="read">Read File (Text/UTF-8)</option>
+                  <option value="write">Write File (Overwrite)</option>
+                  <option value="append">Append to File</option>
+                  <option value="exists">Check File Exists</option>
+                  <option value="list_dir">List Directory</option>
+                  <option value="delete">Delete File</option>
+                </select>
+              </F>
+              <F label="File / Directory Path" icon={FileText}>
+                <input type="text" name="path" placeholder="C:\path\to\file.txt or [file_path]" value={d.path || ''} onChange={ch} style={S.inp} />
+              </F>
+              {['write', 'append'].includes(d.operation) && (
+                <F label="Content to Write">
+                  <textarea name="content" rows={4} placeholder="File contents or [variable]" value={d.content || ''} onChange={ch} style={S.mono} />
+                </F>
+              )}
+            </Fields>
+          </>}
+
+          {/* ══════════ Cloud & API Integration (190+) ══════════ */}
+          {t === 'integration' && <>
+            <Sec title="Cloud & API Integration (190+)" />
+            <Fields>
+              <F label="Provider / Service" icon={Layers}>
+                <select name="integration_name" value={d.integration_name || 'aws'} onChange={ch} style={S.inp}>
+                  <option value="aws">AWS (S3, Lambda, SQS, Bedrock)</option>
+                  <option value="slack">Slack (Chat, Channels, Bots)</option>
+                  <option value="stripe">Stripe (Payments, Customers, Invoices)</option>
+                  <option value="github">GitHub (Issues, Repos, PRs)</option>
+                  <option value="notion">Notion (Pages, Databases, Blocks)</option>
+                  <option value="discord">Discord (Webhooks, Bot Messages)</option>
+                  <option value="google_drive">Google Drive & Docs</option>
+                  <option value="salesforce">Salesforce CRM</option>
+                  <option value="hubspot">HubSpot</option>
+                  <option value="airtable">Airtable</option>
+                  <option value="jira">Jira & Confluence</option>
+                  <option value="twilio">Twilio (SMS & Voice)</option>
+                  <option value="sendgrid">SendGrid Email</option>
+                </select>
+              </F>
+              <F label="Action / Endpoint">
+                <input type="text" name="action_name" placeholder="e.g. send_message, create_customer, upload_file" value={d.action_name || ''} onChange={ch} style={S.inp} />
+              </F>
+              <PwdField label="API Key / Token / Secret" name="apiKey" value={d.apiKey} onChange={ch} />
+              <F label="Payload / Parameters (JSON)">
+                <textarea name="params" rows={4} placeholder={'{\n  "channel": "#general",\n  "text": "Hello [user]!"\n}'} value={d.params || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Universal MCP Node ══════════ */}
+          {t === 'mcp_tool' && <>
+            <Sec title="Model Context Protocol (MCP) Server" />
+            <Fields>
+              <F label="MCP Server Preset" icon={Server}>
+                <select name="mcpServer" value={d.mcpServer || 'excel'} onChange={ch} style={S.inp}>
+                  <option value="excel">Microsoft Excel (sbroenne/mcp-server-excel)</option>
+                  <option value="playwright">Playwright Browser MCP</option>
+                  <option value="filesystem">Local Filesystem MCP</option>
+                  <option value="sqlite">SQLite Database MCP</option>
+                  <option value="postgres">PostgreSQL MCP</option>
+                  <option value="github">GitHub MCP</option>
+                  <option value="custom">Custom Stdio / SSE Server</option>
+                </select>
+              </F>
+              <F label="Tool / Method Name">
+                <input type="text" name="toolName" placeholder="e.g. read_range, click, query, write_file" value={d.toolName || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Tool Arguments (JSON)">
+                <textarea name="toolArgs" rows={4} placeholder={'{\n  "path": "C:\\data.xlsx",\n  "sheet": "Sheet1",\n  "range": "A1:C10"\n}'} value={d.toolArgs || ''} onChange={ch} style={S.mono} />
+              </F>
+              {d.mcpServer === 'custom' && (
+                <>
+                  <F label="Server Command / URL">
+                    <input type="text" name="serverUrl" placeholder="npx -y @modelcontextprotocol/server-xxx or http://localhost:8080/sse" value={d.serverUrl || ''} onChange={ch} style={S.inp} />
+                  </F>
+                  <F label="Environment Variables (JSON)">
+                    <textarea name="serverEnv" rows={2} placeholder={'{"API_KEY": "xxx"}'} value={d.serverEnv || ''} onChange={ch} style={S.mono} />
+                  </F>
+                </>
+              )}
+            </Fields>
+          </>}
+
           {/* ══════════ Trigger ══════════ */}
           {t === 'trigger' && <>
             <Sec title="Webhook Trigger" />
@@ -1770,20 +1414,9 @@ export default function PropertiesPanel(props) {
           {t === 'database' && <>
             <Sec title="Database Operations" />
             <Fields>
-              <F label="Connection String (ODBC / SQLAlchemy URL)">
-                <input type="text" name="connection_string" placeholder="DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\SQLEXPRESS;DATABASE=Kunal_DB;Trusted_Connection=yes;" value={d.connection_string || ''} onChange={ch} style={S.inp} />
-                <div style={{ display: 'flex', gap: '4px', marginTop: '4px' }}>
-                  <button type="button" onClick={() => set('connection_string', 'DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\\SQLEXPRESS;DATABASE=Kunal_DB;Trusted_Connection=yes;')} style={{ fontSize: '10px', padding: '2px 6px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: '3px', cursor: 'pointer' }}>
-                    SSMS Kunal_DB
-                  </button>
-                  <button type="button" onClick={() => set('connection_string', 'sqlite:///workspace.db')} style={{ fontSize: '10px', padding: '2px 6px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: '3px', cursor: 'pointer' }}>
-                    SQLite
-                  </button>
-                  <button type="button" onClick={() => set('connection_string', 'postgresql://postgres:postgres@localhost:5432/postgres')} style={{ fontSize: '10px', padding: '2px 6px', background: '#f3f4f6', border: '1px solid #d1d5db', borderRadius: '3px', cursor: 'pointer' }}>
-                    PostgreSQL
-                  </button>
-                </div>
-                <span style={S.hint}>Supports ODBC (SSMS / MSSQL), SQLAlchemy URLs &amp; [context_variables]</span>
+              <F label="Connection String (URL)">
+                <input type="text" name="connection_string" placeholder="sqlite:///test.db or postgresql://user:pass@host/db" value={d.connection_string || ''} onChange={ch} style={S.inp} />
+                <span style={S.hint}>Supports [variable]</span>
               </F>
               <F label="Operation">
                 <select name="operation" value={d.operation || 'execute_script'} onChange={ch} style={S.inp}>
@@ -1826,20 +1459,6 @@ export default function PropertiesPanel(props) {
                   <textarea name="insert_data" rows={4} placeholder={'{"name": "John", "age": 30}'} value={d.insert_data || ''} onChange={ch} style={S.mono} />
                 </F>
               )}
-
-              <F label="Output Variable Name">
-                <input
-                  type="text"
-                  name="outputVar"
-                  placeholder="invoice_records"
-                  value={d.outputVar || ''}
-                  onChange={ch}
-                  style={S.inp}
-                />
-                <span style={S.hint}>
-                  Stored in workflow context as <code style={{ background: 'var(--input-bg)', color: 'var(--text-main)', padding: '1px 4px' }}>[{d.outputVar || 'invoice_records'}]</code> for downstream nodes.
-                </span>
-              </F>
             </Fields>
           </>}
 
@@ -1863,7 +1482,7 @@ export default function PropertiesPanel(props) {
                 </F>
               }
               {['win_click', 'win_double_click', 'win_right_click', 'win_type_text', 'win_get_text', 'win_get_element_info', 'win_wait_element', 'win_dropdown_select', 'win_check'].includes(t) && 
-                <SelField label="Selector / Element target" name="selector" value={d.selector || ''} onChange={ch} ph="XPath, Automation ID, or UI path" />
+                <F label="Selector / Element target"><input type="text" name="selector" value={d.selector || ''} onChange={ch} style={S.inp} /></F>
               }
               {t === 'win_type_text' && <F label="Text to type"><input type="text" name="text" value={d.text || ''} onChange={ch} style={S.inp} /></F>}
               {t === 'win_send_keys' && <F label="Keys (e.g. ^a^c, {ENTER})"><input type="text" name="keys" value={d.keys || ''} onChange={ch} style={S.inp} /></F>}
@@ -2248,698 +1867,469 @@ export default function PropertiesPanel(props) {
             </Fields>
           </>}
 
-          {t === 'custom_workflow' && <>
-            <Sec title="Custom Workflow Action" />
-            
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'var(--success-soft)', borderRadius: '6px', margin: '16px 0 12px 0', border: '1px solid var(--success)' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--success)' }}>Capture Dropped Actions</span>
-              <input type="checkbox" checked={props.captureNodeId === d.id} onChange={(e) => props.setCaptureNodeId(e.target.checked ? d.id : null)} style={{ accentColor: 'var(--success)' }} />
-            </div>
-
-            <div style={{ marginTop: '16px', border: '1px solid var(--border-color)' }}>
-              <div style={{ padding: '8px', background: 'var(--input-bg)', fontSize: '11px', fontWeight: 'bold' }}>Child Actions</div>
-              <div 
-                style={{ padding: '8px', minHeight: '150px', background: 'var(--panel-bg)', display: 'flex', flexDirection: 'column', gap: '4px' }}
-                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const type = e.dataTransfer.getData('application/reactflow');
-                  if (!type) return;
-                  const newAction = { id: `act-${Date.now()}`, type, label: type.split('_').map(x=>x[0].toUpperCase()+x.slice(1)).join(' ') };
-                  const currentChildren = d.children || [];
-                  set('children', [...currentChildren, newAction]);
-                }}
-              >
-                {(!d.children || d.children.length === 0) && <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '20px' }}>Drag and drop actions here from the sidebar.</div>}
-                {(d.children || []).map((act, i) => (
-                  <div key={act.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px', background: 'var(--input-bg)', border: '1px solid var(--border-color)', fontSize: '11px' }}>
-                    <span style={{ fontWeight: 'bold', width: '20px' }}>{i + 1}.</span>
-                    <span style={{ flex: 1 }}>{act.label || act.type}</span>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button title="Cut" onClick={() => { window.__clipboard_action = JSON.stringify(act); set('children', d.children.filter(x => x.id !== act.id)); }} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><Scissors size={13} /></button>
-                      <button title="Copy" onClick={() => { window.__clipboard_action = JSON.stringify(act); }} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><Copy size={12}/></button>
-                      <button title="Delete" onClick={() => {
-                        window.__undo_action = JSON.stringify({ act, i });
-                        set('children', d.children.filter(x => x.id !== act.id)); 
-                      }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'red' }}><Trash2 size={12}/></button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ padding: '8px', background: 'var(--input-bg)', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '4px' }}>
-                <button title="Undo Delete" onClick={() => {
-                  if (window.__undo_action) {
-                    const { act, i } = JSON.parse(window.__undo_action);
-                    const newC = [...(d.children||[])];
-                    newC.splice(i, 0, act);
-                    set('children', newC);
-                    window.__undo_action = null;
-                  }
-                }} style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', color: 'var(--text-main)' }}>Undo</button>
-                <button title="Paste" onClick={() => {
-                  if (window.__clipboard_action) {
-                    const act = JSON.parse(window.__clipboard_action);
-                    act.id = `act-${Date.now()}`;
-                    set('children', [...(d.children||[]), act]);
-                  }
-                }} style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', color: 'var(--text-main)' }}>Paste</button>
-              </div>
-            </div>
-          </>}
-
-          {/* List Operations that fall under DS */}
-          {['ds_filter', 'ds_map', 'ds_sort', 'ds_unique', 'ds_find', 'ds_count', 'ds_group_by', 'ds_merge', 'ds_split'].includes(t) && <>
-            <Sec title="Data Structure Operation" />
+          {/* ══════════ LangGraph & Agents ══════════ */}
+          {t === 'functional_api' && <>
+            <Sec title="LangGraph Functional API (@entrypoint / @task)" />
             <Fields>
-              <F label="Input Variable"><input type="text" name="inputVar" placeholder="[my_data]" value={d.inputVar || ''} onChange={ch} style={S.inp} /></F>
-              <F label="Condition / Field"><input type="text" name="condition" placeholder="amount > 5000" value={d.condition || ''} onChange={ch} style={S.inp} /></F>
-              <F label="Output Variable"><input type="text" name="outputVar" value={d.outputVar || 'result'} onChange={ch} style={S.inp} /></F>
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Prompt Chaining ══════════ */}
-          {t === 'prompt_chain' && <>
-            <Sec title="Prompt Chaining (Sequential LLM)" />
-            <Fields>
-              <F label="Initial Topic / Input" icon={Target}>
-                <input type="text" name="topic" placeholder="Topic or [context_var]" value={d.topic || ''} onChange={ch} style={S.inp} />
+              <F label="Entrypoint Name" icon={Code}>
+                <input type="text" name="entrypointName" placeholder="main_workflow or run_agent" value={d.entrypointName || ''} onChange={ch} style={S.inp} />
               </F>
-              <F label="Step 1: Initial Prompt" icon={MessageSquare}>
-                <textarea name="step1" rows={2} placeholder="Write a draft about: {input}" value={d.step1 || ''} onChange={ch} style={S.mono} />
+              <F label="Tasks (comma separated)">
+                <input type="text" name="taskList" placeholder="fetch_data, transform_state, call_llm" value={d.taskList || ''} onChange={ch} style={S.inp} />
               </F>
-              <F label="Step 2: Improvement Prompt" icon={MessageSquare}>
-                <textarea name="step2" rows={2} placeholder="Review and improve this draft: {previous_output}" value={d.step2 || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Step 3: Final Polish" icon={MessageSquare}>
-                <textarea name="step3" rows={2} placeholder="Add a surprising twist and polish: {previous_output}" value={d.step3 || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Gate Condition (Python expression, optional)" icon={GitBranch}>
-                <input type="text" name="gateCondition" placeholder="len(output) > 50" value={d.gateCondition || ''} onChange={ch} style={S.inp} />
-              </F>
-              <Row>
-                <F label="Provider" icon={Sparkles}>
-                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                    <option value="openai">OpenAI</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="claude">Anthropic Claude</option>
-                    <option value="groq">Groq</option>
-                  </select>
-                </F>
-                <F label="Model" icon={Cpu}>
-                  <input type="text" name="model" placeholder="gpt-4o / gemini-1.5-flash" value={d.model || ''} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Parallelization ══════════ */}
-          {t === 'parallel_builder' && <>
-            <Sec title="Parallelization (Multi-Branch LLM)" />
-            <Fields>
-              <F label="Common Topic / Input" icon={Target}>
-                <input type="text" name="topic" placeholder="e.g., cats or [topic_var]" value={d.topic || ''} onChange={ch} style={S.inp} />
-              </F>
-              <F label="Branch 1: Prompt" icon={MessageSquare}>
-                <textarea name="branch1" rows={2} placeholder="Write a joke about: {topic}" value={d.branch1 || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Branch 2: Prompt" icon={MessageSquare}>
-                <textarea name="branch2" rows={2} placeholder="Write a story about: {topic}" value={d.branch2 || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Branch 3: Prompt" icon={MessageSquare}>
-                <textarea name="branch3" rows={2} placeholder="Write a poem about: {topic}" value={d.branch3 || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Aggregation Method" icon={Layers}>
-                <select name="aggregationMethod" value={d.aggregationMethod || 'template'} onChange={ch} style={S.inp}>
-                  <option value="template">Template Formatting</option>
-                  <option value="llm_synthesize">LLM Synthesis Agent</option>
-                  <option value="json_merge">JSON Merge Object</option>
+              <F label="Interrupt / Human In Loop">
+                <select name="interruptMode" value={d.interruptMode || 'none'} onChange={ch} style={S.inp}>
+                  <option value="none">None (Full Auto)</option>
+                  <option value="interrupt_before">interrupt() before tasks</option>
+                  <option value="interrupt_resume">interrupt() with Resume Value</option>
+                  <option value="entrypoint_final">entrypoint.final stream</option>
                 </select>
               </F>
-              {d.aggregationMethod === 'template' && (
-                <F label="Aggregator Template" icon={Code}>
-                  <textarea name="aggregatorTemplate" rows={2} placeholder="Story: {branch_2}\n\nJoke: {branch_1}" value={d.aggregatorTemplate || ''} onChange={ch} style={S.mono} />
-                </F>
-              )}
-              <Row>
-                <F label="Provider" icon={Sparkles}>
-                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                    <option value="openai">OpenAI</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="claude">Anthropic Claude</option>
-                  </select>
-                </F>
-                <F label="Model" icon={Cpu}>
-                  <input type="text" name="model" placeholder="gpt-4o" value={d.model || ''} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
+              <F label="Input Payload (JSON or [variable])">
+                <textarea name="payload" rows={3} placeholder={'{\n  "query": "[user_query]"\n}'} value={d.payload || ''} onChange={ch} style={S.mono} />
+              </F>
             </Fields>
           </>}
 
-          {/* ══════════ LangGraph: Orchestrator-Worker ══════════ */}
-          {t === 'orchestrator_worker' && <>
-            <Sec title="Orchestrator-Worker Pattern" />
+          {t === 'graph_api_deep' && <>
+            <Sec title="LangGraph Graph API Deep-Dive" />
             <Fields>
-              <F label="Main Goal / Topic" icon={Target}>
-                <textarea name="topic" rows={3} placeholder="Create a comprehensive market research report on AI Agents..." value={d.topic || ''} onChange={ch} style={S.inp} />
-              </F>
-              <F label="Max Sections / Workers" icon={Hash}>
-                <input type="number" name="maxSections" min={2} max={10} value={d.maxSections || 4} onChange={ch} style={S.inp} />
-              </F>
-              <Row>
-                <F label="Provider" icon={Sparkles}>
-                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                    <option value="openai">OpenAI</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="claude">Anthropic Claude</option>
-                  </select>
-                </F>
-                <F label="Model" icon={Cpu}>
-                  <input type="text" name="model" placeholder="gpt-4o" value={d.model || ''} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Evaluator-Optimizer ══════════ */}
-          {t === 'evaluator_optimizer' && <>
-            <Sec title="Evaluator-Optimizer Loop" />
-            <Fields>
-              <F label="Task / Topic to Optimize" icon={Target}>
-                <textarea name="topic" rows={3} placeholder="Write a persuasive email pitch for our product..." value={d.topic || ''} onChange={ch} style={S.inp} />
-              </F>
-              <F label="Success Criteria / Rubric" icon={CheckCircle}>
-                <textarea name="criteria" rows={2} placeholder="Must be concise (under 150 words), have an engaging subject line, and no buzzwords." value={d.criteria || ''} onChange={ch} style={S.mono} />
-              </F>
-              <F label="Max Iterations" icon={RefreshCw}>
-                <input type="number" name="maxIterations" min={1} max={10} value={d.maxIterations || 3} onChange={ch} style={S.inp} />
-              </F>
-              <Row>
-                <F label="Provider" icon={Sparkles}>
-                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                    <option value="openai">OpenAI</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="claude">Anthropic Claude</option>
-                  </select>
-                </F>
-                <F label="Model" icon={Cpu}>
-                  <input type="text" name="model" placeholder="gpt-4o" value={d.model || ''} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Store (Cross-Thread Memory) ══════════ */}
-          {(t === 'langgraph_store' || t === 'store') && <>
-            <Sec title="LangGraph Store (Cross-Thread Memory)" />
-            <Fields>
-              <F label="Operation" icon={Settings}>
-                <select name="operation" value={d.operation || 'put'} onChange={ch} style={S.inp}>
-                  <option value="put">Put Memory (Store / Overwrite)</option>
-                  <option value="get">Get Memory (Lookup by Key)</option>
-                  <option value="search">Search Memories (Prefix / Keyword)</option>
-                  <option value="delete">Delete Memory</option>
-                  <option value="list_namespaces">List All Namespaces</option>
+              <F label="State Schema Strategy" icon={GitBranch}>
+                <select name="schemaStrategy" value={d.schemaStrategy || 'multiple_schemas'} onChange={ch} style={S.inp}>
+                  <option value="multiple_schemas">Multiple State Schemas (Input/Output/Private)</option>
+                  <option value="reducer_overwrite">Custom Reducers (Annotated, Overwrite)</option>
+                  <option value="subgraph_parent">Command.PARENT Multi-Graph Navigation</option>
+                  <option value="cached_nodes">Node Caching (lru_cache / ttl)</option>
                 </select>
               </F>
-              <F label="Namespace" icon={Globe}>
-                <input type="text" name="namespace" placeholder="user_1/memories or system_facts" value={d.namespace || ''} onChange={ch} style={S.inp} />
+              <F label="State Definitions (JSON / TypedDict)">
+                <textarea name="stateDef" rows={4} placeholder={'{\n  "messages": "Annotated[list, add_messages]",\n  "scratchpad": "Overwrite[dict]"\n}'} value={d.stateDef || ''} onChange={ch} style={S.mono} />
               </F>
-              {['put', 'get', 'delete'].includes(d.operation || 'put') && (
-                <F label="Memory Key" icon={Hash}>
-                  <input type="text" name="key" placeholder="user_preference or food_taste" value={d.key || ''} onChange={ch} style={S.inp} />
-                </F>
-              )}
-              {(d.operation || 'put') === 'put' && (
-                <F label="Memory Data / Value (JSON or [var])" icon={Code}>
-                  <textarea name="value" rows={3} placeholder='{"food_preference": "I love pizza"}' value={d.value || ''} onChange={ch} style={S.mono} />
-                </F>
-              )}
-              {d.operation === 'search' && (
-                <>
-                  <F label="Search Query" icon={Search}>
-                    <input type="text" name="query" placeholder="What does user like to eat?" value={d.query || ''} onChange={ch} style={S.inp} />
-                  </F>
-                  <F label="Result Limit" icon={Hash}>
-                    <input type="number" name="limit" min={1} max={100} value={d.limit || 10} onChange={ch} style={S.inp} />
-                  </F>
-                </>
-              )}
             </Fields>
           </>}
 
-          {/* ══════════ LangGraph: Fault Tolerance ══════════ */}
-          {t === 'fault_tolerance' && <>
-            <Sec title="Fault Tolerance & Resilience" />
+          {t === 'observability' && <>
+            <Sec title="LangSmith Observability & Tracing" />
             <Fields>
-              <F label="Target Task / Expression" icon={Target}>
-                <textarea name="task" rows={3} placeholder="Perform sensitive API or LLM call..." value={d.task || ''} onChange={ch} style={S.inp} />
+              <F label="Project Name" icon={Eye}>
+                <input type="text" name="projectName" placeholder="hyperflow-production" value={d.projectName || ''} onChange={ch} style={S.inp} />
               </F>
-              <F label="Execution Mode" icon={Settings}>
-                <select name="mode" value={d.mode || 'llm'} onChange={ch} style={S.inp}>
-                  <option value="llm">LLM Invocation (with auto-retry)</option>
-                  <option value="python_eval">Python Expression (with auto-retry)</option>
+              <PwdField label="LangSmith API Key" name="apiKey" value={d.apiKey} onChange={ch} />
+              <F label="Tracing Options">
+                <select name="tracingLevel" value={d.tracingLevel || 'full'} onChange={ch} style={S.inp}>
+                  <option value="full">Full Tracing (Inputs, Outputs & Intermediate Tokens)</option>
+                  <option value="selective">Selective Context Tracing</option>
+                  <option value="anonymize_ssn">SSN & PII Anonymizer Filter</option>
                 </select>
               </F>
-              <Row>
-                <F label="Max Retry Attempts" icon={RefreshCw}>
-                  <input type="number" name="maxAttempts" min={1} max={10} value={d.maxAttempts || 3} onChange={ch} style={S.inp} />
-                </F>
-                <F label="Timeout (seconds)" icon={Timer}>
-                  <input type="number" name="timeout" min={1} max={300} value={d.timeout || 30} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <Row>
-                <F label="Initial Delay (s)" icon={Timer}>
-                  <input type="number" name="initialInterval" step="0.1" value={d.initialInterval || 1.0} onChange={ch} style={S.inp} />
-                </F>
-                <F label="Backoff Multiplier" icon={Hash}>
-                  <input type="number" name="backoffFactor" step="0.5" value={d.backoffFactor || 2.0} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <F label="Compensation Fallback Value (Saga pattern)" icon={CheckCircle}>
-                <textarea name="fallbackValue" rows={2} placeholder="Fallback result returned when all attempts fail..." value={d.fallbackValue || ''} onChange={ch} style={S.mono} />
+              <F label="Tags (comma separated)">
+                <input type="text" name="tags" placeholder="prod, v2, deep-agent" value={d.tags || ''} onChange={ch} style={S.inp} />
               </F>
-              {d.mode !== 'python_eval' && (
-                <>
-                  <Row>
-                    <F label="Provider" icon={Sparkles}>
-                      <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                        <option value="openai">OpenAI</option>
-                        <option value="gemini">Google Gemini</option>
-                      </select>
-                    </F>
-                    <F label="Model" icon={Cpu}>
-                      <input type="text" name="model" placeholder="gpt-4o" value={d.model || ''} onChange={ch} style={S.inp} />
-                    </F>
-                  </Row>
-                  <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
-                </>
-              )}
             </Fields>
           </>}
 
-          {/* ══════════ LangGraph: Reducers & Overwrite ══════════ */}
-          {t === 'reducer_overwrite' && <>
-            <Sec title="State Reducers & Overwrite" />
+          {t === 'compat' && <>
+            <Sec title="Backward Compatibility & Deployment" />
             <Fields>
-              <F label="Operation Mode" icon={Layers}>
-                <select name="mode" value={d.mode || 'reduce'} onChange={ch} style={S.inp}>
-                  <option value="reduce">Apply Reducer Functions (Append / Sum / Merge)</option>
-                  <option value="overwrite">Bypass Reducers with Overwrite (__overwrite__)</option>
-                  <option value="private_state">Private State Isolation (Filter for Node)</option>
+              <F label="Schema Evolution Rule" icon={Box}>
+                <select name="compatRule" value={d.compatRule || 'not_required'} onChange={ch} style={S.inp}>
+                  <option value="not_required">NotRequired optional keys</option>
+                  <option value="versioned_migration">Versioned State Migrator</option>
+                  <option value="cloud_deploy">LangGraph Cloud Deployment (langgraph.json)</option>
                 </select>
               </F>
-              {d.mode === 'overwrite' ? (
-                <>
-                  <F label="Target Channel Key" icon={Hash}>
-                    <input type="text" name="target_key" placeholder="messages" value={d.target_key || ''} onChange={ch} style={S.inp} />
-                  </F>
-                  <F label="Overwrite Value (JSON / String)" icon={Code}>
-                    <textarea name="overwrite_value" rows={3} placeholder='["New replaced messages list"]' value={d.overwrite_value || ''} onChange={ch} style={S.mono} />
-                  </F>
-                </>
-              ) : d.mode === 'private_state' ? (
-                <>
-                  <F label="Private State Keys (Comma-separated)" icon={Shield}>
-                    <input type="text" name="private_keys" placeholder="intermediate_token, secret_calc" value={d.private_keys || ''} onChange={ch} style={S.inp} />
-                  </F>
-                  <F label="Public State Keys (Passed to Graph)" icon={Globe}>
-                    <input type="text" name="public_keys" placeholder="final_answer, status" value={d.public_keys || ''} onChange={ch} style={S.inp} />
-                  </F>
-                </>
-              ) : (
-                <>
-                  <F label="Key Strategy (JSON)" icon={Settings}>
-                    <textarea name="key_strategy" rows={2} placeholder='{"messages": "append", "count": "sum", "metadata": "merge"}' value={d.key_strategy || ''} onChange={ch} style={S.mono} />
-                  </F>
-                  <F label="Incoming Updates (JSON)" icon={Code}>
-                    <textarea name="updates" rows={3} placeholder='{"messages": ["Hello"], "count": 1}' value={d.updates || ''} onChange={ch} style={S.mono} />
-                  </F>
-                </>
-              )}
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Command API ══════════ */}
-          {t === 'command_node' && <>
-            <Sec title="Command API (State Update + Goto Hop)" />
-            <Fields>
-              <F label="Target Destination (goto)" icon={GitBranch}>
-                <input type="text" name="goto" placeholder="node_name or END" value={d.goto || ''} onChange={ch} style={S.inp} />
-              </F>
-              <F label="Graph Scope" icon={Network}>
-                <select name="graph_scope" value={d.graph_scope || 'current'} onChange={ch} style={S.inp}>
-                  <option value="current">Current Graph</option>
-                  <option value="parent">Parent Graph (Command.PARENT)</option>
-                </select>
-              </F>
-              <F label="State Update (JSON Payload)" icon={Code}>
-                <textarea name="update" rows={3} placeholder='{"status": "routed", "result": "ready"}' value={d.update || ''} onChange={ch} style={S.mono} />
-              </F>
-              <Row>
-                <F label="Tool Command Mode" icon={Settings}>
-                  <select name="is_tool_call" value={d.is_tool_call ? 'yes' : 'no'} onChange={(e) => ch({ target: { name: 'is_tool_call', value: e.target.value === 'yes' } })} style={S.inp}>
-                    <option value="no">Normal Node</option>
-                    <option value="yes">Inside Tool (Appends ToolMessage)</option>
-                  </select>
-                </F>
-                {d.is_tool_call && (
-                  <F label="Tool Call ID" icon={Hash}>
-                    <input type="text" name="tool_call_id" placeholder="call_xyz123" value={d.tool_call_id || ''} onChange={ch} style={S.inp} />
-                  </F>
-                )}
-              </Row>
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Loop Controller ══════════ */}
-          {t === 'loop_controller' && <>
-            <Sec title="Loop Controller & Recursion Guard" />
-            <Fields>
-              <Row>
-                <F label="Loop Target Node" icon={RefreshCw}>
-                  <input type="text" name="loop_target_node" placeholder="agent_node" value={d.loop_target_node || ''} onChange={ch} style={S.inp} />
-                </F>
-                <F label="Exit Node" icon={CheckCircle}>
-                  <input type="text" name="exit_node" placeholder="END" value={d.exit_node || 'END'} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-              <Row>
-                <F label="Recursion Limit" icon={Hash}>
-                  <input type="number" name="recursion_limit" min={1} max={50} value={d.recursion_limit || 10} onChange={ch} style={S.inp} />
-                </F>
-                <F label="Termination Type" icon={Target}>
-                  <select name="termination_type" value={d.termination_type || 'condition'} onChange={ch} style={S.inp}>
-                    <option value="condition">Boolean Flag Check</option>
-                    <option value="length_threshold">List Length Threshold</option>
-                    <option value="score_threshold">Score / Quality Threshold</option>
-                  </select>
-                </F>
-              </Row>
-              <Row>
-                <F label="Check Key / State Flag" icon={FileText}>
-                  <input type="text" name="check_key" placeholder="is_complete / messages / score" value={d.check_key || ''} onChange={ch} style={S.inp} />
-                </F>
-                <F label="Threshold (Value/Length)" icon={Hash}>
-                  <input type="number" name="threshold" value={d.threshold || 5} onChange={ch} style={S.inp} />
-                </F>
-              </Row>
-            </Fields>
-          </>}
-
-          {/* ══════════ LangGraph: Mermaid Visualizer ══════════ */}
-          {t === 'mermaid_visualizer' && <>
-            <Sec title="Mermaid Visualizer & Exporter" />
-            <Fields>
-              <F label="Diagram Title" icon={FileText}>
-                <input type="text" name="title" placeholder="My LangGraph Workflow" value={d.title || ''} onChange={ch} style={S.inp} />
-              </F>
-              <F label="Curve Style" icon={Settings}>
-                <select name="curve_style" value={d.curve_style || 'linear'} onChange={ch} style={S.inp}>
-                  <option value="linear">Linear (Default)</option>
-                  <option value="basis">Basis (Smooth)</option>
-                  <option value="stepBefore">Step Before (Orthogonal)</option>
-                </select>
+              <F label="Target Version / Config File">
+                <input type="text" name="versionConfig" placeholder="v2.1 or ./langgraph.json" value={d.versionConfig || ''} onChange={ch} style={S.inp} />
               </F>
             </Fields>
           </>}
 
-          {/* ══════════ LangGraph Primitives (Tool Node, Router, Checkpoint, etc.) ══════════ */}
           {t === 'langgraph_tool' && <>
-            <Sec title="LangGraph Tool Node" />
+            <Sec title="Agent Tool Node (ToolNode)" />
             <Fields>
-              <F label="Tool Type" icon={Settings}>
-                <select name="toolName" value={d.toolName || 'calculator'} onChange={ch} style={S.inp}>
-                  <option value="calculator">Calculator (Math eval)</option>
-                  <option value="string_ops">String Operations</option>
-                  <option value="json_transform">JSON Transform & Path</option>
-                  <option value="wikipedia">Wikipedia Search</option>
+              <F label="Connected Tools (comma separated)" icon={PenTool}>
+                <input type="text" name="tools" placeholder="search_web, execute_sql, fetch_weather" value={d.tools || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Error Handling">
+                <select name="handleToolErrors" value={d.handleToolErrors || 'return_direct'} onChange={ch} style={S.inp}>
+                  <option value="return_direct">Return Error String to Agent</option>
+                  <option value="raise">Raise Exception</option>
+                  <option value="custom_fallback">Custom Fallback Tool</option>
                 </select>
               </F>
-              <F label="Tool Input" icon={Code}>
-                <input type="text" name="toolInput" placeholder="2 * 3 or [my_var]" value={d.toolInput || ''} onChange={ch} style={S.inp} />
-              </F>
-              {d.toolName === 'string_ops' && (
-                <F label="Operation" icon={Settings}>
-                  <select name="operation" value={d.operation || 'upper'} onChange={ch} style={S.inp}>
-                    <option value="upper">Uppercase</option>
-                    <option value="lower">Lowercase</option>
-                    <option value="len">Length</option>
-                    <option value="reverse">Reverse</option>
-                  </select>
-                </F>
-              )}
-              {d.toolName === 'json_transform' && (
-                <F label="JSON Path" icon={Settings}>
-                  <input type="text" name="jsonPath" placeholder="user.profile.name" value={d.jsonPath || ''} onChange={ch} style={S.inp} />
-                </F>
-              )}
             </Fields>
           </>}
 
           {t === 'langgraph_router' && <>
             <Sec title="Conditional Router" />
             <Fields>
-              <F label="Routing Condition (Python expression)" icon={GitBranch}>
-                <input type="text" name="condition" placeholder="len(scraped) > 100" value={d.condition || ''} onChange={ch} style={S.inp} />
-                <span style={S.hint}>Evaluated against workflow variables.</span>
+              <F label="Routing Key / Condition" icon={GitBranch}>
+                <input type="text" name="condition" placeholder="messages[-1].tool_calls or [intent]" value={d.condition || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Edge Branches (JSON)">
+                <textarea name="routes" rows={4} placeholder={'{\n  "continue": "tools",\n  "end": "__end__",\n  "ask_human": "human_approval"\n}'} value={d.routes || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'prompt_chain' && <>
+            <Sec title="Prompt Chaining" />
+            <Fields>
+              <F label="Step 1: Generator Prompt" icon={Link}>
+                <textarea name="prompt1" rows={2} placeholder="Generate draft response for [topic]..." value={d.prompt1 || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Step 2: Gate / Validator Condition">
+                <input type="text" name="gateCondition" placeholder="length > 100 and 'source' in draft" value={d.gateCondition || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Step 3: Refinement Prompt">
+                <textarea name="prompt2" rows={2} placeholder="Refine and polish draft: [draft]" value={d.prompt2 || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'parallel_builder' && <>
+            <Sec title="Parallelization (Fan-Out & Fan-In)" />
+            <Fields>
+              <F label="Branches (comma separated)" icon={Network}>
+                <input type="text" name="branches" placeholder="research_branch, summary_branch, code_branch" value={d.branches || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Aggregator Node">
+                <input type="text" name="aggregator" placeholder="synthesizer_node" value={d.aggregator || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'orchestrator_worker' && <>
+            <Sec title="Orchestrator-Worker Pattern" />
+            <Fields>
+              <F label="Orchestrator Plan Prompt" icon={Cpu}>
+                <textarea name="planPrompt" rows={3} placeholder="Decompose high level request into subtasks..." value={d.planPrompt || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Worker Types (comma separated)">
+                <input type="text" name="workerTypes" placeholder="extractor, validator, formatter" value={d.workerTypes || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Synthesis Node">
+                <input type="text" name="synthesizer" placeholder="final_assembler" value={d.synthesizer || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'evaluator_optimizer' && <>
+            <Sec title="Evaluator-Optimizer Loop" />
+            <Fields>
+              <F label="Generator Node / Prompt" icon={RefreshCw}>
+                <textarea name="generatorPrompt" rows={2} placeholder="Generate solution for [task]..." value={d.generatorPrompt || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Evaluation Criteria / Rubric">
+                <textarea name="rubric" rows={2} placeholder="Verify syntax, check edge cases, score 1-10..." value={d.rubric || ''} onChange={ch} style={S.mono} />
               </F>
               <Row>
-                <F label="Branch True" icon={CheckCircle}>
-                  <input type="text" name="branchTrue" placeholder="yes" value={d.branchTrue || 'yes'} onChange={ch} style={S.inp} />
+                <F label="Passing Score (e.g. 8)">
+                  <input type="number" name="passScore" placeholder="8" value={d.passScore || 8} onChange={ch} style={S.inp} />
                 </F>
-                <F label="Branch False" icon={XCircle}>
-                  <input type="text" name="branchFalse" placeholder="no" value={d.branchFalse || 'no'} onChange={ch} style={S.inp} />
+                <F label="Max Iterations">
+                  <input type="number" name="maxIterations" placeholder="5" value={d.maxIterations || 5} onChange={ch} style={S.inp} />
                 </F>
               </Row>
             </Fields>
           </>}
 
-          {t === 'checkpoint' && <>
-            <Sec title="Checkpoint Persistence" />
+          {t === 'langgraph_store' && <>
+            <Sec title="LangGraph Cross-Thread Store" />
             <Fields>
-              <F label="Operation" icon={Settings}>
-                <select name="operation" value={d.operation || 'save'} onChange={ch} style={S.inp}>
-                  <option value="save">Save State Snapshot</option>
-                  <option value="load">Load State Snapshot</option>
-                  <option value="list">List All Checkpoints</option>
-                  <option value="delete">Delete Checkpoint</option>
+              <F label="Namespace" icon={Database}>
+                <input type="text" name="namespace" placeholder="users, user_123, preferences" value={d.namespace || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Key">
+                <input type="text" name="key" placeholder="profile, memory, settings" value={d.key || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Operation">
+                <select name="operation" value={d.operation || 'get'} onChange={ch} style={S.inp}>
+                  <option value="get">Get Item</option>
+                  <option value="put">Put / Save Item</option>
+                  <option value="search">Semantic Search</option>
+                  <option value="delete">Delete Item</option>
                 </select>
               </F>
-              <F label="Checkpoint ID" icon={Hash}>
-                <input type="text" name="checkpointId" placeholder="thread_1_ckpt" value={d.checkpointId || 'default'} onChange={ch} style={S.inp} />
-              </F>
+              {d.operation === 'put' && (
+                <F label="Value (JSON)">
+                  <textarea name="value" rows={3} placeholder={'{\n  "theme": "dark",\n  "notes": "[user_notes]"\n}'} value={d.value || ''} onChange={ch} style={S.mono} />
+                </F>
+              )}
             </Fields>
           </>}
 
-          {t === 'human' && <>
-            <Sec title="Human Approval (Interrupt)" />
+          {t === 'fault_tolerance' && <>
+            <Sec title="Fault Tolerance & Fallback Policies" />
             <Fields>
-              <F label="Prompt Question" icon={MessageSquare}>
-                <textarea name="question" rows={2} placeholder="Please review and approve the generated draft..." value={d.question || ''} onChange={ch} style={S.mono} />
-              </F>
-            </Fields>
-          </>}
-
-          {t === 'subagent' && <>
-            <Sec title="Worker Subagent" />
-            <Fields>
-              <F label="Worker Task" icon={Target}>
-                <textarea name="task" rows={3} placeholder="Specific sub-task to execute..." value={d.task || ''} onChange={ch} style={S.inp} />
+              <F label="Retry Strategy" icon={Zap}>
+                <select name="retryStrategy" value={d.retryStrategy || 'exponential_backoff'} onChange={ch} style={S.inp}>
+                  <option value="exponential_backoff">Exponential Backoff</option>
+                  <option value="fallback_node">Route to Fallback Subgraph</option>
+                  <option value="circuit_breaker">Circuit Breaker</option>
+                </select>
               </F>
               <Row>
-                <F label="Provider" icon={Sparkles}>
-                  <select name="provider" value={d.provider || 'openai'} onChange={ch} style={S.inp}>
-                    <option value="openai">OpenAI</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="claude">Anthropic Claude</option>
+                <F label="Max Retries">
+                  <input type="number" name="maxRetries" placeholder="3" value={d.maxRetries || 3} onChange={ch} style={S.inp} />
+                </F>
+                <F label="Initial Delay (ms)">
+                  <input type="number" name="initialDelay" placeholder="1000" value={d.initialDelay || 1000} onChange={ch} style={S.inp} />
+                </F>
+              </Row>
+              <F label="Fallback Node / Target">
+                <input type="text" name="fallbackNode" placeholder="e.g. secondary_llm_node" value={d.fallbackNode || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'reducer_overwrite' && <>
+            <Sec title="Reducers & Overwrite Pattern" />
+            <Fields>
+              <F label="Target State Key" icon={Layers}>
+                <input type="text" name="stateKey" placeholder="e.g. active_task, results" value={d.stateKey || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Reducer Type">
+                <select name="reducerType" value={d.reducerType || 'overwrite'} onChange={ch} style={S.inp}>
+                  <option value="overwrite">Overwrite (Replace completely)</option>
+                  <option value="append">Append List (add_messages)</option>
+                  <option value="merge_dict">Merge Dictionaries</option>
+                </select>
+              </F>
+              <F label="Value to Apply">
+                <textarea name="value" rows={3} placeholder="Value, list, or [variable]" value={d.value || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'command_node' && <>
+            <Sec title="Command (State Update + Goto Navigation)" />
+            <Fields>
+              <F label="Destination Node (goto)" icon={GitBranch}>
+                <input type="text" name="gotoNode" placeholder="e.g. agent_node, supervisor, __end__" value={d.gotoNode || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Graph Target">
+                <select name="graphTarget" value={d.graphTarget || 'current'} onChange={ch} style={S.inp}>
+                  <option value="current">Current Subgraph</option>
+                  <option value="parent">Command.PARENT (Outer Graph)</option>
+                </select>
+              </F>
+              <F label="State Updates (JSON)">
+                <textarea name="updateState" rows={4} placeholder={'{\n  "status": "in_progress",\n  "step": 2\n}'} value={d.updateState || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'loop_controller' && <>
+            <Sec title="Loop Controller & Recursion Guard" />
+            <Fields>
+              <Row>
+                <F label="Max Recursion Limit" icon={Repeat}>
+                  <input type="number" name="recursionLimit" placeholder="25" value={d.recursionLimit || 25} onChange={ch} style={S.inp} />
+                </F>
+                <F label="On Limit Exceeded">
+                  <select name="onLimit" value={d.onLimit || 'terminate'} onChange={ch} style={S.inp}>
+                    <option value="terminate">Terminate Flow</option>
+                    <option value="human_escalate">Escalate to Human</option>
+                    <option value="fallback">Jump to Fallback</option>
                   </select>
                 </F>
-                <F label="Model" icon={Cpu}>
-                  <input type="text" name="model" placeholder="gpt-4o-mini" value={d.model || ''} onChange={ch} style={S.inp} />
-                </F>
               </Row>
-              <PwdField label="API Key" name="apiKey" value={d.apiKey} onChange={ch} />
             </Fields>
           </>}
 
-          {t === 'send_map' && <>
-            <Sec title="Send / Fan-Out Map-Reduce" />
+          {t === 'mermaid_visualizer' && <>
+            <Sec title="Mermaid Visualizer" />
             <Fields>
-              <F label="Operation" icon={Settings}>
-                <select name="operation" value={d.operation || 'fanout'} onChange={ch} style={S.inp}>
-                  <option value="fanout">Fan-Out (Map list items)</option>
-                  <option value="fanin">Fan-In (Merge lists)</option>
-                  <option value="transform">Transform (Expression)</option>
+              <F label="Diagram Direction" icon={Maximize2}>
+                <select name="direction" value={d.direction || 'TD'} onChange={ch} style={S.inp}>
+                  <option value="TD">Top to Down (TD)</option>
+                  <option value="LR">Left to Right (LR)</option>
                 </select>
               </F>
-              {d.operation !== 'fanin' && (
-                <F label="Input List Variable" icon={List}>
-                  <input type="text" name="inputVar" placeholder="my_list" value={d.inputVar || ''} onChange={ch} style={S.inp} />
-                </F>
-              )}
-              {d.operation === 'fanin' && (
-                <F label="Merge Variables (comma separated)" icon={Layers}>
-                  <input type="text" name="mergeVars" placeholder="var1, var2, var3" value={d.mergeVars || ''} onChange={ch} style={S.inp} />
-                </F>
-              )}
-              {d.operation === 'fanout' && (
-                <F label="Output Template" icon={Code}>
-                  <input type="text" name="outputTemplate" placeholder="{item}" value={d.outputTemplate || '{item}'} onChange={ch} style={S.mono} />
-                </F>
-              )}
+              <F label="Output Format">
+                <select name="format" value={d.format || 'mermaid_code'} onChange={ch} style={S.inp}>
+                  <option value="mermaid_code">Mermaid Markdown Code</option>
+                  <option value="ascii">ASCII Text Art</option>
+                  <option value="png_url">Rendered PNG URL</option>
+                </select>
+              </F>
             </Fields>
           </>}
 
           {t === 'state_manager' && <>
             <Sec title="State Manager" />
             <Fields>
-              <F label="Operation" icon={Settings}>
-                <select name="operation" value={d.operation || 'set'} onChange={ch} style={S.inp}>
-                  <option value="set">Set Variable</option>
-                  <option value="append">Append to List</option>
-                  <option value="delete">Delete Variable</option>
+              <F label="State Schema / Keys (JSON)" icon={Layers}>
+                <textarea name="schema" rows={4} placeholder={'{\n  "user_id": "string",\n  "history": "list",\n  "attempts": "int"\n}'} value={d.schema || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Initial State Values (JSON)">
+                <textarea name="initialValues" rows={3} placeholder={'{\n  "attempts": 0\n}'} value={d.initialValues || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'send_map' && <>
+            <Sec title="Fan-Out / Map (Send API)" />
+            <Fields>
+              <F label="Items Variable (Iterable)" icon={Network}>
+                <input type="text" name="itemsVar" placeholder="[records_list]" value={d.itemsVar || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Target Worker Node">
+                <input type="text" name="targetNode" placeholder="worker_agent" value={d.targetNode || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Item Payload Mapping (JSON)">
+                <textarea name="itemMapping" rows={3} placeholder={'{\n  "item": "[item]",\n  "index": "[index]"\n}'} value={d.itemMapping || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'checkpoint' && <>
+            <Sec title="LangGraph Checkpoint Saver" />
+            <Fields>
+              <F label="Checkpointer Backend" icon={Save}>
+                <select name="backend" value={d.backend || 'memory'} onChange={ch} style={S.inp}>
+                  <option value="memory">MemorySaver (Ephemeral)</option>
+                  <option value="sqlite">SqliteSaver (Local DB)</option>
+                  <option value="postgres">PostgresSaver (Production DB)</option>
                 </select>
               </F>
-              <F label="Variable Name" icon={Hash}>
-                <input type="text" name="varName" placeholder="my_state_var" value={d.varName || ''} onChange={ch} style={S.inp} />
+              <F label="Thread / Session ID">
+                <input type="text" name="threadId" placeholder="thread_xyz or [thread_var]" value={d.threadId || 'default'} onChange={ch} style={S.inp} />
               </F>
-              <F label="Value" icon={Code}>
-                <input type="text" name="value" placeholder="New value or [other_var]" value={d.value || ''} onChange={ch} style={S.inp} />
+              {d.backend !== 'memory' && (
+                <F label="Database Connection String">
+                  <input type="text" name="connString" placeholder="sqlite:///checkpoints.db or postgresql://..." value={d.connString || ''} onChange={ch} style={S.inp} />
+                </F>
+              )}
+            </Fields>
+          </>}
+
+          {t === 'human' && <>
+            <Sec title="Human Approval & Interrupt" />
+            <Fields>
+              <F label="Approval Prompt / Question" icon={UserCheck}>
+                <textarea name="prompt" rows={3} placeholder="Please approve the following action: [action_summary]" value={d.prompt || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Allowed Actions">
+                <select name="actionType" value={d.actionType || 'approve_reject'} onChange={ch} style={S.inp}>
+                  <option value="approve_reject">Approve / Reject</option>
+                  <option value="edit_feedback">Edit State / Provide Feedback</option>
+                  <option value="custom_selection">Multi-choice Selection</option>
+                </select>
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'subagent' && <>
+            <Sec title="Worker Subagent Node" />
+            <Fields>
+              <F label="Agent Specialization" icon={Cpu}>
+                <input type="text" name="specialization" placeholder="e.g. Data Analyst, Content Reviewer" value={d.specialization || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Role Instructions">
+                <textarea name="instructions" rows={3} placeholder="You are responsible for analyzing data..." value={d.instructions || ''} onChange={ch} style={S.mono} />
+              </F>
+              <F label="Available Tools (comma separated)">
+                <input type="text" name="tools" placeholder="python, database, calculator" value={d.tools || ''} onChange={ch} style={S.inp} />
+              </F>
+            </Fields>
+          </>}
+
+          {t === 'mcp_browser' && <>
+            <Sec title="MCP Browser Agent Node" />
+            <Fields>
+              <F label="Browser Session / Endpoint" icon={Globe}>
+                <input type="text" name="endpoint" placeholder="ws://localhost:9222 or stdio" value={d.endpoint || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Starting URL">
+                <input type="text" name="url" placeholder="https://google.com or [target_url]" value={d.url || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Objective / Task">
+                <textarea name="objective" rows={3} placeholder="Navigate to website, log in, and scrape order table..." value={d.objective || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ Managed Deep Agents (MDA Suite) ══════════ */}
+          {t?.startsWith('mda_') && <>
+            <Sec title={`Managed Deep Agent: ${t.replace('mda_', '').replace(/_/g, ' ').toUpperCase()}`} />
+            <Fields>
+              <F label="Component Type" icon={Settings}>
+                <input readOnly value={t} style={{ ...S.inp, background: 'var(--input-bg)', color: 'var(--text-muted)' }} />
+              </F>
+              <F label="Target Profile / Agent Name">
+                <input type="text" name="agentProfile" placeholder="DefaultMDA or [profile_name]" value={d.agentProfile || ''} onChange={ch} style={S.inp} />
+              </F>
+              {['mda_channel_slack', 'mda_channel_http'].includes(t) && (
+                <>
+                  <F label="Webhook URL / Endpoint">
+                    <input type="text" name="channelUrl" placeholder="https://hooks.slack.com/services/... or http://..." value={d.channelUrl || ''} onChange={ch} style={S.inp} />
+                  </F>
+                  <PwdField label="Channel Secret / Token" name="channelToken" value={d.channelToken} onChange={ch} />
+                </>
+              )}
+              {t === 'mda_schedule' && (
+                <Row>
+                  <F label="Cron Schedule">
+                    <input type="text" name="cron" placeholder="0 9 * * 1-5" value={d.cron || ''} onChange={ch} style={S.inp} />
+                  </F>
+                  <F label="Timezone">
+                    <input type="text" name="tz" placeholder="UTC" value={d.tz || 'UTC'} onChange={ch} style={S.inp} />
+                  </F>
+                </Row>
+              )}
+              {t === 'mda_interrupt' && (
+                <F label="Interrupt Condition">
+                  <input type="text" name="condition" placeholder="confidence < 0.8 or requires_payment" value={d.condition || ''} onChange={ch} style={S.inp} />
+                </F>
+              )}
+              {t === 'mda_eval' && (
+                <>
+                  <F label="Evaluation Metric / Rubric">
+                    <textarea name="rubric" rows={2} placeholder="Accuracy, toxicity, compliance score..." value={d.rubric || ''} onChange={ch} style={S.mono} />
+                  </F>
+                  <F label="Threshold Score">
+                    <input type="number" step="0.1" name="threshold" placeholder="0.85" value={d.threshold || 0.85} onChange={ch} style={S.inp} />
+                  </F>
+                </>
+              )}
+              {t === 'mda_tools' && (
+                <F label="Active Tool Names (comma separated)">
+                  <input type="text" name="tools" placeholder="search, bash, code_runner, excel" value={d.tools || ''} onChange={ch} style={S.inp} />
+                </F>
+              )}
+              {t === 'mda_permissions' && (
+                <F label="Permission Scope">
+                  <select name="scope" value={d.scope || 'read_only'} onChange={ch} style={S.inp}>
+                    <option value="read_only">Read-Only Safe Mode</option>
+                    <option value="read_write">Read & Write</option>
+                    <option value="admin">Full Autonomous Execution</option>
+                  </select>
+                </F>
+              )}
+              <F label="Parameters & Configuration (JSON)">
+                <textarea name="mdaConfig" rows={4} placeholder={'{\n  "enabled": true,\n  "settings": {}\n}'} value={d.mdaConfig || ''} onChange={ch} style={S.mono} />
+              </F>
+            </Fields>
+          </>}
+
+          {/* ══════════ General Unrecognized Node Fallback (No raw JSON dump) ══════════ */}
+          {!isBr && !t?.startsWith('win_') && !t?.startsWith('excel_') && !t?.startsWith('ds_') && !t?.startsWith('logic_') && !t?.startsWith('flow_') && !t?.startsWith('util_') && !t?.startsWith('openwiki') && !t?.startsWith('provider_') && !t?.startsWith('component_') && !t?.startsWith('mda_') && !['chain', 'langgraph', 'langchain_model', 'langchain_message', 'langchain_tool', 'langchain_stream', 'langchain_middleware', 'langchain_mcp', 'multiagent_subagent', 'multiagent_handoff', 'multiagent_skill', 'multiagent_router', 'multiagent_workflow', 'langchain_acp', 'structured_output', 'document', 'text_splitter', 'embeddings', 'retriever', 'memory', 'deep_agent', 'managed_deep_agent', 'functional_api', 'graph_api_deep', 'observability', 'compat', 'langgraph_tool', 'langgraph_router', 'prompt_chain', 'parallel_builder', 'orchestrator_worker', 'evaluator_optimizer', 'langgraph_store', 'fault_tolerance', 'reducer_overwrite', 'command_node', 'loop_controller', 'mermaid_visualizer', 'state_manager', 'send_map', 'checkpoint', 'human', 'subagent', 'mcp_browser', 'webscraper', 'http', 'database', 'readfile', 'integration', 'mcp_tool', 'trigger', 'script_py', 'script_js', 'script_vbs', 'run_exe', 'execute_code', 'display', 'form_input', 'form_selection'].includes(t) && <>
+            <Sec title="Action Parameters" />
+            <Fields>
+              <F label="Input Data / Expression">
+                <input type="text" name="inputExpr" placeholder="[variable] or input data" value={d.inputExpr || ''} onChange={ch} style={S.inp} />
+              </F>
+              <F label="Parameters (JSON)">
+                <textarea name="parameters" rows={4} placeholder={'{\n  "option": "value"\n}'} value={d.parameters || ''} onChange={ch} style={S.mono} />
               </F>
             </Fields>
           </>}
 
         </>
-      )}
-
-      {/* ── Code Tab for LLM Nodes ── */}
-      {tab === 'Code' && (t === 'chain' || t === 'langgraph') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '12px 14px',
-            background: d.useCustomCode ? 'rgba(16, 185, 129, 0.08)' : 'var(--input-bg)',
-            borderRadius: '8px',
-            border: `1px solid ${d.useCustomCode ? 'var(--success, #10b981)' : 'var(--border-color)'}`,
-            transition: 'all 0.2s ease'
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>Custom Python LLM Function</span>
-                {d.useCustomCode ? (
-                  <span style={{ fontSize: '9px', background: '#10b981', color: '#fff', padding: '1px 6px', borderRadius: '10px', fontWeight: 800 }}>ACTIVE</span>
-                ) : (
-                  <span style={{ fontSize: '9px', background: 'var(--border-color)', color: 'var(--text-muted)', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>OFF</span>
-                )}
-              </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                {d.useCustomCode 
-                  ? 'Your custom Python function is active and will be executed for this LLM node.' 
-                  : 'Toggle ON to write any Python code to call any LLM or model.'}
-              </span>
-            </div>
-            <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px', cursor: 'pointer', flexShrink: 0 }}>
-              <input 
-                type="checkbox" 
-                checked={!!d.useCustomCode} 
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  set('useCustomCode', checked);
-                  if (checked && !d.customCode) {
-                    set('customCode', DEFAULT_LLM_PYTHON_CODE);
-                  }
-                }} 
-                style={{ opacity: 0, width: 0, height: 0 }} 
-              />
-              <span style={{
-                position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
-                backgroundColor: d.useCustomCode ? '#10b981' : '#3f3f46',
-                borderRadius: '24px', transition: '.2s'
-              }}>
-                <span style={{
-                  position: 'absolute', content: '""', height: '18px', width: '18px', left: d.useCustomCode ? '23px' : '3px', bottom: '3px',
-                  backgroundColor: 'white', borderRadius: '50%', transition: '.2s'
-                }} />
-              </span>
-            </label>
-          </div>
-
-          {/* Editor Header Toolbar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Python Code Block
-              </span>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>· LiteLLM / OpenAI / Custom</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <button
-                type="button"
-                onClick={() => set('customCode', DEFAULT_LLM_PYTHON_CODE)}
-                title="Reset to default template"
-                style={{ background: 'none', border: '1px solid var(--border-color)', color: 'var(--text-muted)', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', cursor: 'pointer' }}
-              >
-                Reset Code
-              </button>
-            </div>
-          </div>
-
-          {/* Monaco Code Editor */}
-          <div style={{
-            border: '1px solid var(--border-color)',
-            borderRadius: '6px',
-            overflow: 'hidden',
-            height: '320px',
-            background: '#1e1e1e',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-          }}>
-            <Editor
-              height="100%"
-              defaultLanguage="python"
-              language="python"
-              theme="vs-dark"
-              value={d.customCode !== undefined ? d.customCode : DEFAULT_LLM_PYTHON_CODE}
-              onChange={(val) => set('customCode', val || '')}
-              options={{
-                minimap: { enabled: false },
-                fontSize: 12.5,
-                lineNumbers: 'on',
-                scrollBeyondLastLine: false,
-                tabSize: 4,
-                automaticLayout: true,
-                wordWrap: 'on',
-                padding: { top: 8, bottom: 8 }
-              }}
-            />
-          </div>
-
-          {/* Scope Variables Pill Guide */}
-          <div style={{ background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>
-              Available Scope Variables:
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '10.5px', fontFamily: 'monospace' }}>
-              <span style={{ background: 'var(--panel-bg)', padding: '2px 6px', border: '1px solid var(--border-color)', borderRadius: '3px', color: 'var(--text-main)' }}>prompt</span>
-              <span style={{ background: 'var(--panel-bg)', padding: '2px 6px', border: '1px solid var(--border-color)', borderRadius: '3px', color: 'var(--text-main)' }}>context</span>
-              <span style={{ background: 'var(--panel-bg)', padding: '2px 6px', border: '1px solid var(--border-color)', borderRadius: '3px', color: 'var(--text-main)' }}>api_key</span>
-              <span style={{ background: 'var(--panel-bg)', padding: '2px 6px', border: '1px solid var(--border-color)', borderRadius: '3px', color: 'var(--text-main)' }}>model</span>
-            </div>
-            <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.4 }}>
-              Write any function or script to call an LLM. Return result from <code style={{ color: 'var(--text-main)' }}>execute(prompt, context)</code> or set <code style={{ color: 'var(--text-main)' }}>output = ...</code>.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Live Status / Output Tab ── */}
-      {tab === 'Output' && (
+      ) : (
+        /* ── Live Status Tab ── */
         <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {d.runStatus && (
             <div style={{
@@ -2985,16 +2375,6 @@ export default function PropertiesPanel(props) {
           </div>
         </div>
       )}
-      
-      </div> 
-      {/* End of inspector-content */}
-
-      <div className="inspector-footer">
-        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={11} /> Node configured</span>
-        <button onClick={() => { setNodes(nds => nds.filter(n => n.id !== node.id)); props.setSelectedNodeId?.(null); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}>
-          <Trash2 size={14} />
-        </button>
-      </div>
-    </aside>
+    </div>
   );
 }

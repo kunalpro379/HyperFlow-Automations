@@ -24,46 +24,68 @@ const isDev = process.env.NODE_ENV === 'development';
 const BACKEND_PORT = 3000;
 const DASHBOARD_DEV_PORT = 5173;
 
-function isPortActive(port) {
+function isPortActive(port, pathName = '/') {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/stream`, () => resolve(true));
-    req.on('error', () => resolve(false));
-    req.setTimeout(500, () => {
-      req.destroy();
+    const net = require('net');
+    const socket = new net.Socket();
+    socket.setTimeout(400);
+    socket.on('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.on('error', () => {
+      socket.destroy();
       resolve(false);
     });
+    socket.on('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.connect(port, '127.0.0.1');
   });
 }
 
 async function startBackendProcesses() {
-  const rootDir = path.resolve(__dirname, '..');
-  const backendDir = path.join(rootDir, 'Backend');
-  const coreDir = path.join(rootDir, 'Core');
+  const rootDir = path.resolve(__dirname, '../..');
+  const fs = require('fs');
+  let backendDir = path.join(rootDir, 'services', 'Backend');
+  if (!fs.existsSync(backendDir)) {
+    backendDir = path.join(rootDir, 'Backend');
+  }
+  let coreDir = path.join(rootDir, 'engine', 'Core');
+  if (!fs.existsSync(coreDir)) {
+    coreDir = path.join(rootDir, 'Core');
+  }
 
   const backendAlreadyRunning = await isPortActive(BACKEND_PORT);
   if (backendAlreadyRunning) {
     console.log('[Hyperflow Desktop] Backend Service already running on port 3000. Reusing existing instance.');
   } else {
     console.log('[Hyperflow Desktop] Starting Node.js Backend Service...');
-    nodeBackendProcess = spawn('node', ['server.js'], {
-      cwd: backendDir,
-      shell: true,
-      stdio: 'inherit',
-      env: { ...process.env, PORT: String(BACKEND_PORT), SKIP_LICENSE_CHECK: 'false' }
-    });
+    try {
+      nodeBackendProcess = spawn(process.platform === 'win32' ? 'node.exe' : 'node', ['server.js'], {
+        cwd: backendDir,
+        shell: false,
+        stdio: 'inherit',
+        env: { ...process.env, PORT: String(BACKEND_PORT), SKIP_LICENSE_CHECK: 'false' }
+      });
 
-    nodeBackendProcess.on('error', (err) => {
-      console.error('[Hyperflow Desktop] Node Backend failed to start:', err);
-    });
+      nodeBackendProcess.on('error', (err) => {
+        console.error('[Hyperflow Desktop] Node Backend failed to start:', err);
+      });
+    } catch (err) {
+      console.error('[Hyperflow Desktop] Node Backend spawn error:', err);
+    }
   }
 
   // Start Core engine if python is available and not already listening
   try {
     const coreRunning = await isPortActive(8000);
     if (!coreRunning) {
-      pythonCoreProcess = spawn('python', ['main.py'], {
+      const pythonExe = process.platform === 'win32' ? 'python.exe' : 'python';
+      pythonCoreProcess = spawn(pythonExe, ['main.py'], {
         cwd: coreDir,
-        shell: true,
+        shell: false,
         stdio: 'ignore'
       });
     }
@@ -155,6 +177,20 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  // Enable DevTools Shortcuts (Ctrl+Shift+I, F12)
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown') {
+      if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+        mainWindow.webContents.toggleDevTools();
+        event.preventDefault();
+      }
+      if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
+        mainWindow.webContents.reload();
+        event.preventDefault();
+      }
+    }
   });
 
   mainWindow.on('closed', () => {

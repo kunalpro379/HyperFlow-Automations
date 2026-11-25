@@ -12,7 +12,7 @@
  --sidebar-background: #050505; --mint: #ffffff; --mint-soft: #171717; --blue: #ffffff; --blue-soft: #171717; --rose: #ffffff; --rose-soft: #171717; --amber: #ffffff; --amber-soft: #171717; --lavender-soft: #111111;
  --hero-gradient: linear-gradient(180deg, #0e0e0e 0%, #000000 100%); --title-gradient: linear-gradient(180deg, #ffffff 0%, #a1a1aa 100%); --hero-fade: linear-gradient(to bottom, transparent, #000000 96%); --search-shadow: none; --card-shadow: none;
 }
-@layer base { * {border-color: var(--border); letter-spacing: 0; border-radius: 0 !important;} body {margin:0; background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:14px;} button, input, textarea {font:inherit; border-radius: 0 !important;} h1,h2,h3 {font-family:var(--font-display);} button,a,input { -webkit-tap-highlight-color:transparent;} }
+@layer base { * {border-color: var(--border); letter-spacing: 0;} body {margin:0; background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:14px;} button, input, textarea {font:inherit;} h1,h2,h3 {font-family:var(--font-display);} button,a,input { -webkit-tap-highlight-color:transparent;} }
 .workspace {display:flex;min-height:100vh;background:#000000;color:#ffffff;}
 .app-sidebar {width:240px;flex-shrink:0;background:var(--sidebar-background);border-right:1px solid var(--border);padding:24px 14px 0;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:20;transition:width .2s;}
 .brand {display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--foreground);margin:0 8px 24px;}

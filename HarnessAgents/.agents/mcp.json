@@ -1,0 +1,48 @@
+{
+  "mcpServers": {
+    "agent-browser": {
+      "type": "stdio",
+      "command": "agent-browser",
+      "args": ["mcp"],
+      "exclude": [
+        "agent_browser_tools_*",
+        "agent_browser_flow_*",
+        "agent_browser_tab_*",
+        "agent_browser_check",
+        "agent_browser_uncheck",
+        "agent_browser_wait_for_text",
+        "agent_browser_get_title"
+      ]
+    },
+    "aspose-cells": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["--yes", "aspose.cells.mcp@26.10.0"],
+      "env": {
+        "WORK_DIR": "C:\\Users\\admin\\Downloads\\23-11-2026Projects\\Hyperflow"
+      },
+      "schema_overrides": {
+        "apply_workbook_plan": {
+          "description": "Create, copy, or edit an XLSX/XLSM workbook with one ordered batch of operations. Each operation needs a unique id and a type such as set_values, set_formulas, style_range, edit_dimension, merge_cells, add_table, add_chart, add_pivot_table, set_validation, set_conditional_format, define_name, add_comment, add_hyperlink, add_image, or page_setup, plus sheet_name/range/values/formulas/style fields as appropriate. target.mode is create|edit|copy; use expected_sha256 for edit and expected_source_sha256 for copy.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "object",
+                "description": "Workbook target: mode (create|edit|copy), output_path, first_sheet_name, expected_sha256 (edit), expected_source_sha256 (copy)."
+              },
+              "operations": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "Ordered operations; each requires unique id and type."
+              },
+              "dry_run": {"type": "boolean"},
+              "quality_level": {"type": "string", "enum": ["integrity", "standard", "strict"]}
+            },
+            "required": ["target", "operations"]
+          }
+        }
+      }
+    }
+  }
+}

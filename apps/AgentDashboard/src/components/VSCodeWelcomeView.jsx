@@ -34,7 +34,7 @@ export default function VSCodeWelcomeView({
   const [selectedWalkthrough, setSelectedWalkthrough] = useState('agents');
 
   const openWebsiteAuth = () => {
-    const targetUrl = 'https://hyperflow.in/#waitlist';
+    const targetUrl = 'https://www.hyperflow.in';
     if (typeof window !== 'undefined' && window.electronAPI?.openExternal) {
       window.electronAPI.openExternal(targetUrl);
     } else {
