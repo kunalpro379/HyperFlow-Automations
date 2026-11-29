@@ -8,7 +8,7 @@
       if (!selector) return { success: false, count: 0, error: 'Empty selector' };
       try {
         const matches = HF.SelectorGenerator.queryBySelector(selector);
-        if (overlayUI) overlayUI.highlightMatches(matches);
+        if (overlayUI) overlayUI.highlightMatches(matches, `${matches.length} match${matches.length === 1 ? '' : 'es'}: ${selector.slice(0, 48)}`);
         const first = matches[0];
         return {
           success: true,

@@ -7,6 +7,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import { getUserTeamName } from './UserAvatar';
 
 const DEFAULT_PREFS = {
   galleryUrl: 'https://marketplace.hyperflow.in/gallery',
@@ -375,10 +376,10 @@ export default function SettingsView({
             </section>
           )}
 
-          {/* Plan Information & Usage */}
+          {/* Plan Information */}
           {matches('plan', 'usage', 'quota', 'trial') && (
             <section id="settings-sec-plan">
-              <h2 style={{ fontSize: '17px', fontWeight: 600, margin: '0 0 12px' }}>Plan information</h2>
+              <h2 style={{ fontSize: '17px', fontWeight: 600, margin: '0 0 12px' }}>Plan & Access</h2>
               <div style={{ ...cardStyle, padding: '18px' }}>
                 <span
                   style={{
@@ -395,50 +396,36 @@ export default function SettingsView({
                   Current plan
                 </span>
                 <div style={{ fontSize: '17px', fontWeight: 700 }}>
-                  {isBypassed ? 'Developer Mode' : license?.allowed ? 'Free Trial' : 'Free'}
+                  {isBypassed ? 'Developer Mode' : license?.plan || (license?.allowed ? 'Free Trial' : 'Free')}
                 </div>
-                <div style={{ fontSize: '12.5px', color: textMuted, margin: '4px 0 14px' }}>{email} - My Team</div>
-                <button
-                  onClick={onOpenAuth}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 14px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: isDark ? '#ffffff' : '#111827',
-                    color: isDark ? '#111827' : '#ffffff',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span>Purchase / Manage Access</span>
-                  <ArrowUpRight size={13} />
-                </button>
-              </div>
-
-              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 4px' }}>Usage</h3>
-              <div style={{ fontSize: '12px', color: textMuted, marginBottom: '10px' }}>Quota resets daily/weekly.</div>
-              <div style={{ ...cardStyle, padding: '18px' }}>
-                {[
-                  { label: 'Daily quota usage', info: '0% used', pct: 2 },
-                  { label: 'Weekly quota usage', info: '4% used', pct: 4 },
-                ].map(item => (
-                  <div key={item.label} style={{ marginBottom: '14px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px' }}>
-                      <span style={{ fontWeight: 500 }}>{item.label}</span>
-                      <span style={{ color: textMuted }}>{item.info}</span>
-                    </div>
-                    <div style={{ height: '6px', borderRadius: '999px', background: isDark ? '#27272e' : '#e5e7eb', overflow: 'hidden' }}>
-                      <div style={{ width: `${item.pct}%`, height: '100%', background: '#2563eb' }} />
-                    </div>
-                  </div>
-                ))}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', paddingTop: '6px', borderTop: `1px solid ${borderCol}` }}>
-                  <span>Extra usage balance</span>
-                  <strong>$0.00</strong>
+                <div style={{ fontSize: '12.5px', color: textMuted, margin: '4px 0 14px' }}>
+                  {email} • {getUserTeamName(user, isBypassed)}
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={onOpenAuth}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: isDark ? '#ffffff' : '#111827',
+                      color: isDark ? '#111827' : '#ffffff',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>Manage Access</span>
+                    <ArrowUpRight size={13} />
+                  </button>
+                  {onOpenProfile && (
+                    <button onClick={onOpenProfile} style={actionBtnStyle}>
+                      Open Account Profile
+                    </button>
+                  )}
                 </div>
               </div>
             </section>

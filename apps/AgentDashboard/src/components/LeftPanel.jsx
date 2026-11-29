@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
 import PremiumSidebar from './PremiumSidebar';
-import MCPPanel from './MCPPanel';
 import SearchSidebarTab from './SearchSidebarTab';
 import { Play, File, Plus, Edit2, Trash2, ArrowLeftToLine, ArrowRightToLine, UploadCloud, DownloadCloud, Save, Bot, Zap, Globe, MousePointer, Monitor, ArrowUpRight, Code2, ChevronRight, CheckCircle, ChevronDown, ChevronUp, Minus, Search, Webhook, Clock, Sparkles, GitBranch, Braces, FilePlus, FolderPlus, ChevronLeft, Folder, FileCode2, Layers, Puzzle, Plug, Settings, User, Crown, Server, Database, Maximize, Package, MessageSquare, Palette, FileText, CreditCard, ShoppingBag } from 'lucide-react';
 
@@ -272,12 +271,9 @@ const LeftPanel = (props) => {
           {activeTab === 'actions' && 'Actions'}
           {activeTab === 'files' && 'Files'}
           {activeTab === 'search' && 'Search'}
-          {activeTab === 'templates' && 'Templates'}
-          {activeTab === 'plugins' && 'Plugins'}
           {activeTab === 'integrations' && 'Integrations'}
           {activeTab === 'code' && 'Code'}
           {activeTab === 'settings' && 'Settings'}
-          {activeTab === 'mcp' && 'MCP'}
         </h3>
         <button
           onClick={() => setExpanded(!expanded)}
@@ -572,38 +568,6 @@ const LeftPanel = (props) => {
           </div>
         )}
 
-
-        {activeTab === 'templates' && (
-          <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>
-              Starter Workflows
-            </div>
-            
-            <div className="template-list">
-              {templates && templates.map((tpl, i) => (
-                <div key={i} className="template-card" onClick={() => { if (onLoadTemplate) onLoadTemplate(tpl.template); }}>
-                  <div className={`template-preview ${i % 2 === 0 ? 'rose' : 'green'}`}>
-                    <span className="template-index">0{i + 1}</span>
-                    <div className="mini-workflow">
-                       <span className="mini-node"><Bot size={19} /></span>
-                       <span className="mini-node round"><Zap size={19} /></span>
-                       <span className="mini-node"><Globe size={19} /></span>
-                    </div>
-                    <span className="template-category">AI & AUTOMATION</span>
-                  </div>
-                  <div className="template-copy">
-                    <div className="flex items-center justify-between gap-2" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <strong>{tpl.label}</strong>
-                      <ArrowUpRight size={14} />
-                    </div>
-                    <p>{tpl.template?.nodes?.length || 0} nodes <span style={{ margin: '0 4px' }}>·</span> Starter workflow</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {activeTab === 'integrations' && (() => {
           const [selectedCategory, setSelectedCategory] = React.useState('All categories');
           const [searchIntegration, setSearchIntegration] = React.useState('');
@@ -799,108 +763,6 @@ const LeftPanel = (props) => {
             </div>
           );
         })()}
-
-        {activeTab === 'plugins' && (
-          <div style={{ padding: '0 4px' }}>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '16px' }}>
-              Installed Plugins
-            </div>
-            
-            <div className="plugin-card" style={{ 
-              padding: '16px', 
-              border: '1px solid var(--border-color)', 
-              borderRadius: '0px', // No rounded corners
-              marginBottom: '12px', 
-              background: 'var(--input-bg)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              <div style={{ 
-                position: 'absolute', 
-                top: 0, 
-                left: 0, 
-                width: '3px', 
-                height: '100%', 
-                background: 'linear-gradient(180deg, var(--rose), var(--rose)dd)'
-              }} />
-              <div className="plugin-icon rose" style={{ 
-                background: 'var(--rose-soft)', 
-                border: '1px solid var(--rose)33',
-                borderRadius: '6px',
-                marginBottom: '12px'
-              }}>
-                <Bot size={18} />
-              </div>
-              <h2 style={{ fontSize: '13px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-main)' }}>OpenAI Integration</h2>
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 12px 0', lineHeight: '1.4' }}>Execute agent steps using GPT-4 models. Handles tool calling and memory seamlessly.</p>
-              <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px' }}>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>v1.2.0</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--success)', fontWeight: 600 }}>
-                  <CheckCircle size={10} color="var(--success)" /> Active
-                </span>
-              </footer>
-            </div>
-
-            <div className="plugin-card" style={{ 
-              padding: '16px', 
-              border: '1px solid var(--border-color)', 
-              borderRadius: '0px', // No rounded corners
-              marginBottom: '12px', 
-              background: 'var(--input-bg)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              <div style={{ 
-                position: 'absolute', 
-                top: 0, 
-                left: 0, 
-                width: '3px', 
-                height: '100%', 
-                background: 'linear-gradient(180deg, var(--success), var(--success)dd)'
-              }} />
-              <div className="plugin-icon green" style={{ 
-                background: 'var(--success-soft)', 
-                border: '1px solid var(--success)33',
-                borderRadius: '6px',
-                marginBottom: '12px'
-              }}>
-                <Globe size={18} />
-              </div>
-              <h2 style={{ fontSize: '13px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-main)' }}>Playwright Engine</h2>
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 12px 0', lineHeight: '1.4' }}>Powers the browser automation nodes. Supports Chrome, Firefox, and WebKit.</p>
-              <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px' }}>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>v0.9.1</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--success)', fontWeight: 600 }}>
-                  <CheckCircle size={10} color="var(--success)" /> Active
-                </span>
-              </footer>
-            </div>
-            
-            <button style={{ 
-              width: '100%', 
-              padding: '12px', 
-              background: 'var(--bg-color)', 
-              border: '1px dashed var(--border-color)', 
-              borderRadius: '0px', // No rounded corners
-              color: 'var(--text-main)', 
-              fontSize: '11px', 
-              cursor: 'pointer', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              gap: '8px',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.5px'
-            }}>
-               <Plus size={14} /> Install new plugin
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'mcp' && (
-          <MCPPanel showToast={props.showToast} onAddNode={props.onAddNode} />
-        )}
 
         {(activeTab === 'settings') && (
           <div style={{ padding: '0 4px' }}>

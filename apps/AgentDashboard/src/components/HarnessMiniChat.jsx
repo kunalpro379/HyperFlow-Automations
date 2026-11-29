@@ -1,173 +1,143 @@
 import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import {
+  ChatTimeline, HitlCard, BrowserToolkit,
+  postHarnessChat, readSSEStream, submitHitlDecision,
+  harnessStatus, STREAM_URL, applyAgentEvent, createEventDeduper, uid,
+  browserStepToAction, commitStepsToNode, stepsToContextText,
+  browserSnapshot, browserHealStep, browserResolveSelector, queryToSelector,
+} from './chat';
 
-const CHAT_URL = 'http://localhost:5050/harness/chat';
-const CHAT_FALLBACK = 'http://localhost:5050/api/harness/chat';
-const STREAM_URL = 'http://localhost:5050/harness/stream';
-const APPROVAL_URL = 'http://localhost:5050/harness/approval';
+const mdComponents = {
+  p: ({ children }) => <p style={{ margin: '0.3em 0', lineHeight: 1.55 }}>{children}</p>,
+  code: ({ children }) => (
+    <code style={{
+      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+      background: '#f4f4f5', padding: '1px 4px', borderRadius: '4px',
+      fontSize: '10.5px', color: '#1d4ed8',
+    }}>{children}</code>
+  ),
+};
 
-async function postChat(payload) {
-  try {
-    return await fetch(CHAT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  } catch {
-    return fetch(CHAT_FALLBACK, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  }
-}
-
-function applyStreamEvent(ev, setters) {
-  const type = ev?.type || ev?.event || '';
-  const payload = ev?.data || ev?.payload || ev || {};
-  if (type === 'hitl_request' || type === 'hitl') {
-    setters.setPendingHITL(payload);
-    return;
-  }
-  const text = payload.text || payload.content || payload.delta || payload.reply || '';
-  if (!text) return;
-  if (type === 'text_delta' || type === 'delta' || type === 'token') {
-    setters.appendAssistant(text);
-  } else if (type === 'message' || type === 'assistant_message' || type === 'reply') {
-    setters.pushAssistant(String(text));
-  }
-}
+const renderMd = (msg) => (
+  <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+    {typeof msg.content === 'string' ? msg.content : String(msg.content || '')}
+  </ReactMarkdown>
+);
 
 const HarnessMiniChat = forwardRef(function HarnessMiniChat(
-  { nodeId, goal, mode = 'live', running = false, onRunGoal },
+  { nodeId, goal, mode = 'live', running = false, contextActions = [] },
   ref
 ) {
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState(goal || '');
   const [isThinking, setIsThinking] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
   const [pendingHITL, setPendingHITL] = useState(null);
+  const [hitlBusy, setHitlBusy] = useState(false);
   const [online, setOnline] = useState(false);
+  const [toolStatus, setToolStatus] = useState('');
+  const [busyStepId, setBusyStepId] = useState(null);
   const scrollRef = useRef(null);
   const sseRef = useRef(null);
-
-  useEffect(() => {
-    if (goal && !input) setInput(goal);
-  }, [goal]);
+  const dedupeRef = useRef(createEventDeduper());
 
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, isThinking, running, pendingHITL]);
+  }, [messages.length, isThinking, running, pendingHITL, toolStatus]);
 
+  // ── Health + global SSE event bus ──
   useEffect(() => {
     let alive = true;
-    const check = async () => {
-      try {
-        const r = await fetch('http://localhost:5050/harness/status');
-        if (alive) setOnline(r.ok);
-      } catch { if (alive) setOnline(false); }
-    };
+    const check = async () => { if (alive) setOnline(await harnessStatus()); };
     check();
     const t = setInterval(check, 10000);
     try {
       const es = new EventSource(STREAM_URL);
       sseRef.current = es;
       es.onmessage = (e) => {
-        try { applyStreamEvent(JSON.parse(e.data), api.current); } catch {}
+        try {
+          const ev = JSON.parse(e.data);
+          if (!dedupeRef.current(ev)) applyAgentEvent(ev, api.current);
+        } catch {}
       };
     } catch {}
     return () => { alive = false; clearInterval(t); sseRef.current?.close(); };
   }, []);
 
   const api = useRef({
-    appendAssistant: (t) => setMessages(p => {
-      const last = p[p.length - 1];
-      if (last?.role === 'assistant' && last.streaming) {
-        return [...p.slice(0, -1), { ...last, content: (last.content || '') + t }];
-      }
-      return [...p, { role: 'assistant', content: t, streaming: true }];
-    }),
+    setMessages,
+    setIsThinking,
+    setIsRunning,
+    setPendingHITL,
+    setSandbox: () => {},
+    setPlan: () => {},
+    thoughtTime: 1,
     pushAssistant: (t) => setMessages(p => {
       const last = p[p.length - 1];
-      if (last?.role === 'assistant' && last.streaming) {
-        return [...p.slice(0, -1), { ...last, content: t, streaming: false }];
+      if (last?.role === 'assistant' && last.type === 'text' && last.isStreaming) {
+        return [...p.slice(0, -1), { ...last, content: (last.content || '') + t }];
       }
-      return [...p, { role: 'assistant', content: t }];
+      return [...p, { role: 'assistant', type: 'text', content: t, isStreaming: true }];
     }),
-    pushUser: (t) => setMessages(p => [...p, { role: 'user', content: t }]),
-    pushSystem: (t) => setMessages(p => [...p, { role: 'system', content: t }]),
-    setPendingHITL,
+    pushSystem: (t) => setMessages(p => [...p, { role: 'system', type: 'text', content: t }]),
+    pushUser: (t) => setMessages(p => [...p, { role: 'user', content: t, id: uid('u') }]),
   });
 
   const sendHarnessChat = async (text) => {
     const msg = String(text || '').trim();
     if (!msg || isThinking) return;
-    setMessages(p => [...p, { role: 'user', content: msg }]);
+    setMessages(p => [...p, { role: 'user', content: msg, id: uid('u') }]);
     setIsThinking(true);
+    setIsRunning(true);
     try {
-      const res = await postChat({
-        message: msg,
+      // Feed committed/recorded browser actions back as agent context (memory)
+      const ctxActions = (contextActions || []).map(a => ({
+        action: a.action, target: a.selector || a.eid || '', value: a.value, label: a.prompt,
+      }));
+      const ctxText = stepsToContextText([...contextStepsRef.current, ...ctxActions]);
+      const res = await postHarnessChat({
+        message: ctxText ? `${ctxText}\n\n${msg}` : msg,
         model: '',
         activeWorkspace: 'Hyperflow',
         browserAgent: { nodeId, goal },
-        history: messages.slice(-20)
+        history: messages
+          .filter(m => (m.role === 'user' || (m.role === 'assistant' && (!m.type || m.type === 'text'))) && (m.content || '').trim())
+          .slice(-20)
+          .map(m => ({ role: m.role, content: m.content })),
       });
       const ctype = res.headers.get('content-type') || '';
       if (ctype.includes('text/event-stream') && res.body) {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith('data:')) continue;
-            const js = t.slice(5).trim();
-            if (!js || js === '[DONE]') continue;
-            try { applyStreamEvent(JSON.parse(js), api.current); } catch {}
-          }
-        }
+        await readSSEStream(res, (ev) => { if (!dedupeRef.current(ev)) applyAgentEvent(ev, api.current); });
       } else {
         const data = await res.json().catch(() => ({}));
         const reply = data.reply || data.response;
         if (reply) api.current.pushAssistant(String(reply));
         if (data.hitl) setPendingHITL(data.hitl);
         if (data.command?.output) {
-          api.current.pushAssistant(`\`\`\`\n${data.command.output}\n\`\`\``);
+          setMessages(p => [...p, { role: 'assistant', type: 'command', command: data.command.cmd || 'cmd', cwd: data.command.cwd || '', output: data.command.output, status: 'Done' }]);
         }
       }
     } catch {
       api.current.pushAssistant('Harness service (:5050) offline.');
     } finally {
       setIsThinking(false);
-      setMessages(p => p.map(m => m.streaming ? { ...m, streaming: false } : m));
+      setIsRunning(false);
+      setMessages(p => p.map(m => (m.type === 'thought_block' && m.isStreaming) || (m.type === 'text' && m.isStreaming) ? { ...m, isStreaming: false } : m));
     }
   };
 
-  const handleSubmit = async () => {
-    const msg = String(input || '').trim();
-    if (!msg || running || isThinking) return;
-    setInput('');
-    if (onRunGoal) {
-      api.current.pushUser(msg);
-      const outcome = await onRunGoal(msg);
-      if (outcome?.summary) {
-        api.current.pushAssistant(outcome.summary);
-      } else if (outcome?.error) {
-        api.current.pushAssistant(`Error: ${outcome.error}`);
-      }
-      return;
-    }
-    await sendHarnessChat(msg);
+  const truncateAndResend = (idx, newText) => {
+    const kept = messages.slice(0, idx);
+    setMessages(kept);
+    sendHarnessChat(newText);
   };
 
   const reset = () => {
     setMessages([]);
-    setInput('');
     setIsThinking(false);
+    setIsRunning(false);
     setPendingHITL(null);
   };
 
@@ -176,155 +146,214 @@ const HarnessMiniChat = forwardRef(function HarnessMiniChat(
     pushAssistant: (t) => api.current.pushAssistant(t),
     pushSystem: (t) => api.current.pushSystem(t),
     pushUser: (t) => api.current.pushUser(t),
-    reset
-  }), [isThinking, messages, nodeId, goal]);
+    reset,
+  }), [isThinking, isRunning, messages, nodeId, goal]);
 
-  const decide = async (approved, always = false) => {
-    try {
-      await fetch(APPROVAL_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actionId: pendingHITL?.actionId || pendingHITL?.id || 'action_1',
-          decision: approved,
-          alwaysAllow: always
-        })
-      });
-    } catch {}
+  const decide = async ({ decision, alwaysAllow = false, answer } = {}) => {
+    setHitlBusy(true);
+    const ok = await submitHitlDecision({
+      actionId: pendingHITL?.actionId || pendingHITL?.id || 'action_1',
+      decision: decision !== false,
+      alwaysAllow,
+      answer,
+    });
+    setHitlBusy(false);
+    if (ok) {
+      setMessages(p => [...p, {
+        role: 'system', type: 'text', content: decision === false ? '[Rejected by user]' : (alwaysAllow ? '[Approved — always allow]' : '[Approved]'),
+      }]);
+      setPendingHITL(null);
+    } else {
+      setMessages(p => [...p, { role: 'system', type: 'text', content: '[Approval delivery failed — harness offline?]' }]);
+    }
+  };
+
+  // ── Browser step handlers ──
+  const browserSteps = messages
+    .filter(m => m.type === 'browser_step')
+    .map(m => m.step || {});
+  const lastFailed = [...browserSteps].reverse().find(s => s.ok === false || s.error) || null;
+
+  // ── Commit chat steps → Action Space (finetuned deterministic actions) ──
+  const [committedSteps, setCommittedSteps] = useState([]);
+  const contextStepsRef = useRef([]);
+
+  const isCommittedStep = (s) => committedSteps.some(c => c === s || (s?.id && c?.id === s.id));
+
+  const commitSteps = async (steps) => {
+    const list = (steps || []).filter(s => s && !isCommittedStep(s));
+    if (!list.length) return;
+    setToolStatus(`Resolving ${list.length} step(s) for Action Space…`);
+    const actions = [];
+    for (let i = 0; i < list.length; i++) {
+      try {
+        actions.push(await browserStepToAction(list[i], i));
+      } catch {
+        actions.push({
+          action: list[i].action || 'click', prompt: list[i].label || '',
+          selector: list[i].selector || '', value: list[i].value || '',
+          autoHeal: true, source: 'chat',
+        });
+      }
+    }
+    commitStepsToNode(nodeId, list, actions);
+    setCommittedSteps(p => [...p, ...list]);
+    contextStepsRef.current = [...contextStepsRef.current, ...list].slice(-30);
     setMessages(p => [...p, {
-      role: 'system',
-      content: approved
-        ? (always ? '[Approved — always allow]' : '[Approved]')
-        : '[Rejected by user]'
+      role: 'system', type: 'text',
+      content: `[Committed ${actions.length} step(s) to Action Space — deterministic run, self-heals only on failure]`,
     }]);
-    setPendingHITL(null);
+    setToolStatus('');
   };
 
-  const bubble = (m, i) => {
-    if (m.role === 'user') {
-      return (
-        <div key={i} style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <div style={{
-            maxWidth: '88%', padding: '8px 12px', fontSize: '11.5px', lineHeight: 1.55,
-            background: '#09090b', color: '#ffffff', borderRadius: 0,
-            whiteSpace: 'pre-wrap', wordBreak: 'break-word'
-          }}>{m.content}</div>
-        </div>
-      );
-    }
-    if (m.role === 'system') {
-      return (
-        <div key={i} style={{
-          fontSize: '10px', color: '#71717a', textAlign: 'center', fontFamily: 'monospace',
-          padding: '2px 0'
-        }}>{m.content}</div>
-      );
-    }
-    return (
-      <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-        <div style={{
-          width: 22, height: 22, flexShrink: 0, background: '#09090b', borderRadius: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '1px'
-        }}>
-          <span style={{ color: '#ffffff', fontSize: '10px', fontWeight: 800 }}>H</span>
-        </div>
-        <div style={{
-          maxWidth: '88%', padding: '8px 12px', fontSize: '11.5px', lineHeight: 1.55,
-          background: '#ffffff', color: '#09090b', borderRadius: 0,
-          border: '1px solid #e4e4e7', whiteSpace: 'pre-wrap', wordBreak: 'break-word'
-        }}>{m.content}{m.streaming && <span style={{ opacity: .5 }}>|</span>}</div>
-      </div>
-    );
+  const patchStep = (idx, patch) => {
+    setMessages(p => p.map((m, i) => (i === idx && m.type === 'browser_step') ? { ...m, step: { ...m.step, ...patch } } : m));
   };
 
-  const busy = running || isThinking;
+  const getSnap = async () => {
+    const res = await browserSnapshot({ maxElements: 25 });
+    const d = await res.json().catch(() => ({}));
+    return d.snapshot || d.llm_context || {};
+  };
+
+  const stepHandlers = {
+    onSave: (idx, newStep) => patchStep(idx, newStep),
+    onRun: async (s) => {
+      const id = s.id || `run_${Date.now()}`;
+      setBusyStepId(id);
+      try {
+        const q = s.label || s.target || s.action || '';
+        const res = await queryToSelector({ query: q, actionFilter: s.action || 'click' });
+        const d = await res.json().catch(() => ({}));
+        const mi = messages.findIndex(m => m.type === 'browser_step' && (m.step?.id === s.id || m.step === s));
+        if (d.success && d.selector) {
+          if (mi !== -1) patchStep(mi, { selector: d.selector, eid: d.eid || s.eid, validated: true, ok: true, label: `Validated → ${d.eid || d.selector}` });
+          setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'info', title: 'Step validated', body: `Selector: ${d.selector}\nStrategy: ${d.strategy || '-'} · Score: ${d.score ?? '-'}\nValidated: ${d.validated}` }]);
+        } else {
+          setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'error', title: 'Step validation failed', body: d.error || 'Could not resolve target on live tab.' }]);
+        }
+      } catch (e) {
+        setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'error', title: 'Run failed', body: String(e?.message || e) }]);
+      } finally { setBusyStepId(null); }
+    },
+    onHeal: async (s) => {
+      const id = s.id || `heal_${Date.now()}`;
+      setBusyStepId(id);
+      try {
+        const snapshot = await getSnap();
+        const res = await browserHealStep({ failedStep: s, error: s.error || '', fingerprint: s.fingerprint || {}, snapshot });
+        const d = await res.json().catch(() => ({}));
+        const mi = messages.findIndex(m => m.type === 'browser_step' && (m.step?.id === s.id || m.step === s));
+        const newEid = d.element_id || d.selector || d.replacement_eid || d.new_eid;
+        if (newEid && mi !== -1) {
+          patchStep(mi, { target: newEid, eid: /^E\d+$/i.test(String(newEid)) ? String(newEid).toUpperCase() : s.eid, selector: d.selector || (/^E\d+$/i.test(String(newEid)) ? s.selector : newEid), ok: true, healed: true, error: '', label: `Healed → ${newEid}`, reasoning: d.reasoning || '' });
+        } else {
+          setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'error', title: 'Heal failed', body: d.reasoning || d.error || 'No replacement element found.' }]);
+        }
+      } catch (e) {
+        setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'error', title: 'Heal failed', body: String(e?.message || e) }]);
+      } finally { setBusyStepId(null); }
+    },
+    onResolve: async (s) => {
+      const id = s.id || `res_${Date.now()}`;
+      setBusyStepId(id);
+      try {
+        const snapshot = await getSnap();
+        const q = s.label && s.label !== s.target ? `${s.label} (${s.target || ''})` : (s.target || '');
+        const res = await browserResolveSelector({ query: q, snapshot });
+        const d = await res.json().catch(() => ({}));
+        const mi = messages.findIndex(m => m.type === 'browser_step' && (m.step?.id === s.id || m.step === s));
+        const newEid = d.element_id || d.selector || d.replacement_eid || d.new_eid;
+        if (newEid && mi !== -1) {
+          patchStep(mi, { target: newEid, eid: /^E\d+$/i.test(String(newEid)) ? String(newEid).toUpperCase() : s.eid, selector: d.selector || (/^E\d+$/i.test(String(newEid)) ? s.selector : newEid), action: d.action || s.action, ok: true, label: d.reasoning || s.label, confidence: d.confidence });
+        } else {
+          setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: d.need_more_context ? 'info' : 'error', title: 'Resolve failed', body: d.reasoning || d.error || 'No matching element in the current snapshot.' }]);
+        }
+      } catch (e) {
+        setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind: 'error', title: 'Resolve failed', body: String(e?.message || e) }]);
+      } finally { setBusyStepId(null); }
+    },
+    onCommit: (s) => commitSteps([s]),
+    isCommitted: isCommittedStep,
+  };
+
+  const busy = running || isThinking || isRunning;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: '#fafafa', borderRadius: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: '#fafafa', fontFamily: 'inherit' }}>
+      {/* Header */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px',
         borderBottom: '1px solid #e4e4e7', fontSize: '9.5px', fontWeight: 700,
-        letterSpacing: '0.08em', color: '#71717a', background: '#ffffff'
+        letterSpacing: '0.08em', color: '#71717a', background: '#ffffff', flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ width: 6, height: 6, borderRadius: 0, background: online ? '#09090b' : '#d4d4d8' }} />
+          <span style={{ width: 6, height: 6, background: online ? '#09090b' : '#d4d4d8' }} />
           <span>AGENT CONSOLE ({mode === 'finetune' ? 'FINETUNE · PY OPTIMIZER' : 'LIVE · REF TREE'})</span>
         </div>
         <span style={{ color: '#a1a1aa' }}>{online ? 'ONLINE' : 'ENGINE'}</span>
       </div>
-      <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '9px', minHeight: 0 }}>
-        {messages.length === 0 && !busy && (
-          <div style={{ color: '#a1a1aa', fontSize: '11px', textAlign: 'center', paddingTop: '28px', lineHeight: 1.65 }}>
-            Describe the browser goal below.<br />
-            {mode === 'finetune'
-              ? 'AI analyzes the E1..En reference tree; Python optimizes & caches selectors in the background.'
-              : 'LLM inspects the live E1..En reference tree directly.'}
-          </div>
-        )}
-        {messages.map(bubble)}
-        {busy && (
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#52525b', fontSize: '10.5px', paddingLeft: 30 }}>
+
+      {/* Messages */}
+      <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '12px', minHeight: 0 }}>
+        <ChatTimeline
+          messages={messages}
+          isDark={false}
+          compact
+          onEditUser={truncateAndResend}
+          renderText={renderMd}
+          stepHandlers={stepHandlers}
+          busyStepId={busyStepId}
+          emptyState={
+            !busy && (
+              <div style={{ color: '#a1a1aa', fontSize: '11px', textAlign: 'center', paddingTop: '28px', lineHeight: 1.65 }}>
+                Use the BROWSER bar below — Pick, Record, Resolve, Explore.<br />
+                {mode === 'finetune'
+                  ? 'AI analyzes the E1..En reference tree; Python optimizes & caches selectors in the background.'
+                  : 'LLM inspects the live E1..En reference tree directly. Edit any step before committing.'}
+              </div>
+            )
+          }
+        />
+
+        {busy && !messages.some(m => m.isStreaming) && (
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#52525b', fontSize: '10.5px', paddingLeft: 30, marginTop: '9px' }}>
             <span style={{ display: 'inline-block', width: 6, height: 6, background: '#09090b' }} />
-            <span>{running ? 'Running browser agent...' : 'Thinking...'}</span>
+            <span>{isRunning ? 'Running browser agent...' : 'Thinking...'}</span>
           </div>
         )}
+
         {pendingHITL && (
-          <div style={{
-            border: '1px solid #09090b', padding: '10px 12px', borderRadius: 0,
-            background: '#ffffff', marginTop: '4px'
-          }}>
-            <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', color: '#09090b', marginBottom: '5px' }}>
-              APPROVAL REQUIRED
-            </div>
-            <div style={{ fontSize: '11px', color: '#3f3f46', lineHeight: 1.5, marginBottom: '8px', whiteSpace: 'pre-wrap' }}>
-              {pendingHITL.description || pendingHITL.action || 'Agent requests permission to proceed.'}
-            </div>
-            {pendingHITL.diff && (
-              <pre style={{ fontSize: '9.5px', background: '#fafafa', border: '1px solid #e4e4e7', borderRadius: 0, padding: '6px', overflowX: 'auto', maxHeight: '90px' }}>{pendingHITL.diff}</pre>
-            )}
-            <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-              <button onClick={() => decide(true)} style={{ flex: 1, padding: '6px 0', fontSize: '10.5px', fontWeight: 600, background: '#09090b', color: '#ffffff', border: '1px solid #09090b', borderRadius: 0, cursor: 'pointer' }}>Approve</button>
-              <button onClick={() => decide(true, true)} style={{ flex: 1, padding: '6px 0', fontSize: '10.5px', fontWeight: 600, background: '#ffffff', color: '#09090b', border: '1px solid #09090b', borderRadius: 0, cursor: 'pointer' }}>Always</button>
-              <button onClick={() => decide(false)} style={{ flex: 1, padding: '6px 0', fontSize: '10.5px', fontWeight: 600, background: '#ffffff', color: '#52525b', border: '1px solid #d4d4d8', borderRadius: 0, cursor: 'pointer' }}>Deny</button>
-            </div>
+          <div style={{ marginTop: '8px' }}>
+            <HitlCard hitl={pendingHITL} isDark={false} onDecide={decide} submitting={hitlBusy} />
           </div>
+        )}
+
+        {toolStatus && (
+          <div style={{ fontSize: '9.5px', color: '#a1a1aa', textAlign: 'center', padding: '4px 0' }}>{toolStatus}</div>
         )}
       </div>
-      <div style={{ borderTop: '1px solid #e4e4e7', padding: '10px 12px', background: '#ffffff', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
-          <textarea
-            rows={2}
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-            placeholder='Write prompt or goal... (Enter to run, Shift+Enter newline)'
-            style={{
-              flex: 1, fontSize: '12px', fontFamily: 'inherit', resize: 'none', borderRadius: 0,
-              border: '1px solid #d4d4d8', padding: '8px 10px', outline: 'none',
-              color: '#09090b', background: '#ffffff', lineHeight: 1.45
-            }}
-            onFocus={e => { e.target.style.borderColor = '#09090b'; }}
-            onBlur={e => { e.target.style.borderColor = '#d4d4d8'; }}
-          />
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!input.trim() || busy}
-            style={{
-              padding: '0 16px', fontSize: '11.5px', fontWeight: 600, borderRadius: 0,
-              border: '1px solid #09090b', background: '#09090b', color: '#ffffff', cursor: busy ? 'wait' : 'pointer',
-              opacity: (!input.trim() || busy) ? 0.45 : 1, whiteSpace: 'nowrap'
-            }}
-          >{busy ? 'Running' : 'Run'}</button>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#a1a1aa' }}>
-          <span>Enter runs goal · {mode === 'finetune' ? 'Finetune: Python selector optimization + caching' : 'Live: LLM inspects live reference tree'}</span>
-        </div>
+
+      {/* Browser toolkit */}
+      <BrowserToolkit
+        isDark={false}
+        nodeId={nodeId}
+        disabled={busy}
+        steps={browserSteps}
+        lastFailedStep={lastFailed ? { ...lastFailed, step: lastFailed } : null}
+        onPostCard={(card) => setMessages(p => [...p, card])}
+        onStatus={setToolStatus}
+        onCommitAll={(pending) => commitSteps(pending)}
+        committedSteps={committedSteps}
+      />
+
+      {/* Bottom hint — goal input lives in the BROWSER toolkit (Explore) */}
+      <div style={{
+        borderTop: '1px solid #e4e4e7', padding: '5px 12px', background: '#ffffff',
+        display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#a1a1aa', flexShrink: 0,
+      }}>
+        <span>{mode === 'finetune' ? 'Finetune: Python selector optimization + caching' : 'Live: LLM inspects live reference tree'}</span>
+        <span>→ Actions commits steps · Pencil edits messages</span>
       </div>
     </div>
   );

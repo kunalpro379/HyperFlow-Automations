@@ -63,9 +63,10 @@
           pointer-events: none !important;
         }
         .hf-highlight-tester {
-          outline: 2px solid #09090b !important;
+          outline: 3px solid #10b981 !important;
           outline-offset: 2px !important;
-          background: rgba(9, 9, 11, 0.08) !important;
+          background: rgba(16, 185, 129, 0.14) !important;
+          box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25) !important;
         }
         #__hf-ep-fab {
           position: fixed !important; bottom: 18px !important; right: 18px !important;
@@ -160,12 +161,17 @@
       document.querySelectorAll('.hf-highlight-tester').forEach((n) => n.classList.remove('hf-highlight-tester'));
     }
 
-    highlightMatches(elements) {
+    highlightMatches(elements, label = '') {
+      this._ensureStyles();
       this.clearTesterHighlights();
       elements.forEach((el) => el.classList.add('hf-highlight-tester'));
       if (elements[0]) {
         elements[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        this.showToast(label || `Highlighted ${elements.length} match${elements.length === 1 ? '' : 'es'}`);
+      } else {
+        this.showToast('No matching element visible on page');
       }
+      setTimeout(() => this.clearTesterHighlights(), 4500);
     }
   }
 

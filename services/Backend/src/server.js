@@ -319,6 +319,24 @@ app.post('/api/browser/selector/optimize', async (req, res) => {
   }
 });
 
+app.post('/api/browser/selector/inspect', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/selector/inspect`, req.body, { timeout: 15000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/automation/trial-optimize', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/automation/trial-optimize`, req.body, { timeout: 30000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
 app.post('/api/browser/codegen', async (req, res) => {
   try {
     const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/codegen`, req.body, { timeout: 10000 });

@@ -48,6 +48,56 @@
         .filter(Boolean);
     }
 
+    static getStructuralHierarchy(el, maxLevels = 8) {
+      const chain = [];
+      let cur = el;
+      while (cur && cur.nodeType === 1 && cur !== document.documentElement && chain.length < maxLevels) {
+        const tag = cur.tagName.toLowerCase();
+        const rawId = cur.id || '';
+        const idStable = Boolean(rawId && HF.DOMUtils.isStableId(rawId));
+        const stableClasses = typeof cur.className === 'string'
+          ? cur.className.trim().split(/\s+/).filter((c) => HF.DOMUtils.isStableClass(c)).slice(0, 4)
+          : [];
+        const parent = cur.parentElement;
+        const sibs = parent ? Array.from(parent.children).filter((c) => c.tagName === cur.tagName) : [];
+        const nthOfType = sibs.length > 0 ? sibs.indexOf(cur) + 1 : 1;
+
+        const dataAttrs = {};
+        for (const attr of Array.from(cur.attributes || [])) {
+          if (attr.name.startsWith('data-') && attr.value && attr.value.length <= 60 && !/\d{5,}/.test(attr.value)) {
+            dataAttrs[attr.name] = attr.value;
+          }
+        }
+
+        const isSelf = cur === el;
+        const rawText = (cur.innerText || cur.textContent || '').trim().replace(/\s+/g, ' ');
+        chain.unshift({
+          isTarget: isSelf,
+          tag,
+          id: rawId,
+          idStable,
+          testId: cur.getAttribute('data-testid') || cur.getAttribute('data-test-id') || cur.getAttribute('data-cy') || '',
+          role: cur.getAttribute('role') || (isSelf ? HF.SelectorGenerator._implicitRole(cur) : ''),
+          ariaLabel: cur.getAttribute('aria-label') || '',
+          placeholder: cur.getAttribute('placeholder') || '',
+          name: cur.getAttribute('name') || '',
+          type: cur.getAttribute('type') || '',
+          title: cur.getAttribute('title') || '',
+          href: tag === 'a' ? (cur.getAttribute('href') || '').slice(0, 120) : '',
+          text: isSelf ? rawText.slice(0, 60) : (rawText.length <= 36 ? rawText : ''),
+          classes: stableClasses,
+          dataAttrs,
+          nthOfType,
+          siblingCount: sibs.length
+        });
+
+        // Stop climbing once we reach body or an unmistakable global stable landmark after at least 3 levels
+        if (tag === 'body' || (!isSelf && idStable && chain.length >= 3)) break;
+        cur = parent;
+      }
+      return chain.map((node, i) => ({ ...node, level: i }));
+    }
+
     static _ancestors(el, levels = 5) {
       const out = [];
       let cur = el.parentElement;
@@ -58,7 +108,7 @@
           : [];
         out.push({
           tag: cur.tagName.toLowerCase(),
-          id: cur.id || '',
+          id: cur.id && HF.DOMUtils.isStableId(cur.id) ? cur.id : '',
           class: stableClasses.join(' '),
           role: cur.getAttribute('role') || ''
         });
@@ -157,7 +207,8 @@
           parentText: (el.parentElement?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 80),
           siblings: this._siblingTexts(el),
           table: tableCtx,
-          ancestors: this._ancestors(el, 4)
+          ancestors: this._ancestors(el, 4),
+          structuralHierarchy: options.skipHierarchy ? [] : this.getStructuralHierarchy(el, 8)
         },
         frameInfo: { ...frameInfo, ...shadowInfo },
         dataAttributes,

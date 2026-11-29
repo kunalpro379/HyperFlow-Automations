@@ -10,7 +10,6 @@ export default function Topbar({
   theme, onToggleTheme, onOpenCodeEditor, currentProject, onRecord, isRecording, onStopRecord, onPickElement, isPicking, useCodegen, setUseCodegen,
   canvasViewMode = 'canvas', setCanvasViewMode = () => {},
   user, license, onOpenAuth, onOpenProfile,
-  onToggleLLMFeed, isLLMFeedOpen = false, llmMessageCount = 0,
   activeTab = 'files', isCanvasView = true
 }) {
   const isDark = theme === 'dark';
@@ -65,48 +64,25 @@ export default function Topbar({
         userSelect: 'none'
       }}
     >
-      {/* ── 1. Left: VS Code Clean Breadcrumb & Project Name ── */}
+      {/* ── 1. Left: Active Project / View Context (no duplicate Hyperflow logo) ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <img
-            src="/HyperflowLogo.png"
-            alt="Hyperflow Logo"
-            style={{ width: '18px', height: '18px', objectFit: 'contain', opacity: 0.95 }}
-          />
-          <span style={{ fontWeight: 750, fontSize: '13px', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
-            hyperflow
-          </span>
-        </div>
-
-        <span style={{ color: isDark ? '#3f3f46' : '#cbd5e1', fontSize: '12px', userSelect: 'none' }}>/</span>
-
-        <div
-          onClick={onOpenAuth}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '2px 7px',
-            borderRadius: '4px',
-            color: 'var(--text-main)',
-            fontSize: '12px',
-            fontWeight: 500,
-            cursor: 'pointer',
-            transition: 'background 0.15s ease'
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-          title="Switch Workspace"
-        >
-          <span>{user ? `${user.displayName || user.username}’s workspace` : 'Workspace'}</span>
-          <ChevronDown size={12} color="var(--text-muted)" />
-        </div>
+        <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {currentProject?.name || 'Workflow Studio'}
+        </span>
+        {!isCanvasView && (
+          <>
+            <span style={{ color: isDark ? '#3f3f46' : '#cbd5e1', fontSize: '12px' }}>/</span>
+            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'capitalize' }}>
+              {activeTab === 'harness' ? 'Harness Agent' : activeTab}
+            </span>
+          </>
+        )}
       </div>
 
       <div style={{ flex: 1 }} />
 
-      {/* ── 2. Center: Dynamic View Indicator / Segmented Switcher ── */}
-      {isCanvasView ? (
+      {/* ── 2. Center: Canvas / Sequence Switcher (shown on canvas views) ── */}
+      {isCanvasView && (
         <div
           style={{
             display: 'flex',
@@ -172,36 +148,6 @@ export default function Topbar({
             <ListOrdered size={13} strokeWidth={canvasViewMode === 'sequence' ? 2.2 : 1.7} />
             <span>Sequence</span>
           </button>
-        </div>
-      ) : (
-        /* Context Badge for Non-Canvas Tabs */
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '12px',
-            color: isDark ? '#a1a1aa' : '#52525b',
-            background: isDark ? 'rgba(255,255,255,0.04)' : '#f4f4f5',
-            padding: '4px 14px',
-            borderRadius: '20px',
-            border: `1px solid ${isDark ? '#27272e' : '#e4e4e7'}`,
-            fontWeight: 500
-          }}
-        >
-          {activeTab === 'harness' ? (
-            <>
-              <Bot size={14} color="#10b981" />
-              <span>Hyperflow Agent • NVIDIA Nemotron</span>
-            </>
-          ) : activeTab === 'code' ? (
-            <>
-              <Code2 size={14} color="#0284c7" />
-              <span>Code Studio • Automation Codebase</span>
-            </>
-          ) : (
-            <span>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</span>
-          )}
         </div>
       )}
 
@@ -326,48 +272,6 @@ export default function Topbar({
           </button>
         )}
 
-        {/* ChatGPT Feed Toggle */}
-        {onToggleLLMFeed && (
-          <button
-            onClick={onToggleLLMFeed}
-            title={isLLMFeedOpen ? "Close AI Inspector" : "Open AI Inspector"}
-            style={{
-              ...actionBtnStyle,
-              background: isLLMFeedOpen ? 'rgba(16, 163, 127, 0.1)' : 'transparent',
-              color: isLLMFeedOpen ? '#10a37f' : 'var(--text-muted)'
-            }}
-            onMouseEnter={e => {
-              if (!isLLMFeedOpen) {
-                e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
-                e.currentTarget.style.color = 'var(--text-main)';
-              }
-            }}
-            onMouseLeave={e => {
-              if (!isLLMFeedOpen) {
-                e.currentTarget.style.background = 'transparent';
-                e.currentTarget.style.color = 'var(--text-muted)';
-              }
-            }}
-          >
-            <Bot size={13} />
-            <span>Feed</span>
-            {llmMessageCount > 0 && (
-              <span
-                style={{
-                  fontSize: '9px',
-                  fontWeight: 700,
-                  background: '#10a37f',
-                  color: '#ffffff',
-                  padding: '0 5px',
-                  borderRadius: '10px'
-                }}
-              >
-                {llmMessageCount}
-              </span>
-            )}
-          </button>
-        )}
-
         <div style={{ width: '1px', height: '18px', background: isDark ? '#27272e' : '#e4e4e7', margin: '0 4px' }} />
 
         {/* Theme Toggle Icon Button */}
@@ -483,68 +387,6 @@ export default function Topbar({
           >
             <Play size={12} fill="currentColor" />
             <span>Run</span>
-          </button>
-        )}
-
-        {/* ── 5. User Profile / Subscription Status (VS Code subtle avatar/badge) ── */}
-        {user ? (
-          <div
-            onClick={() => (onOpenProfile ? onOpenProfile() : onOpenAuth())}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '28px',
-              height: '28px',
-              borderRadius: '50%',
-              background: isDark ? '#3b82f6' : '#2563eb',
-              color: '#ffffff',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              marginLeft: '4px',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-              transition: 'transform 0.15s ease, opacity 0.15s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = 'scale(1.05)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = 'scale(1)';
-            }}
-            title={`Signed in as ${user.displayName || user.username || user.email}`}
-          >
-            {(user.username || user.email || 'U').charAt(0).toUpperCase()}
-          </div>
-        ) : (
-          <button
-            onClick={onOpenAuth}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              height: '28px',
-              padding: '0 12px',
-              borderRadius: '20px',
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
-              background: 'transparent',
-              color: 'var(--text-main)',
-              fontSize: '11.5px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              marginLeft: '4px',
-              transition: 'all 0.16s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'transparent';
-            }}
-            title="Sign in with your hyperflow.in account"
-          >
-            <User size={12} />
-            <span>Sign In</span>
           </button>
         )}
 

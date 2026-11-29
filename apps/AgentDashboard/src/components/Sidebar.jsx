@@ -231,15 +231,30 @@ const ICONS = {
   RefreshCw, Pointer, ChevronsDown, Move, XCircle, Filter, Server, FileSpreadsheet, Bot
 };
 
-const getCategoryColor = (category) => {
-  if (category.includes('MCP') || category.includes('Model Context')) return { bg: 'rgba(16, 124, 65, 0.15)', color: '#107c41' };
-  if (category.includes('Triggers') || category.includes('Agent')) return { bg: 'var(--rose-soft)', color: 'var(--rose)' };
-  if (category.includes('Browser') || category.includes('Windows') || category.includes('Extract') || category.includes('Code')) return { bg: 'var(--success-soft)', color: 'var(--success)' };
-  return { bg: 'var(--input-bg)', color: 'var(--text-main)' };
+// Premium category accents — blue / green / slate family with tasteful extras
+const CATEGORY_ACCENT = {
+  'Triggers': '#f43f5e',
+  'LangChain & Models': '#3b82f6',
+  'LangGraph & Agents': '#8b5cf6',
+  'Code Execution': '#10b981',
+  'Tools & Integrations': '#06b6d4',
+  'Model Context Protocol (MCP)': '#22c55e',
+  'Browser': '#0284c7',
+  'Windows Automation': '#64748b',
+  'Interactive & Output': '#f59e0b',
+  'Utils & Operations': '#14b8a6',
+  'Core Logic & Variables': '#4f46e5',
+  'Loops & Flow Control': '#ec4899',
+  'Data Structures & Arrays': '#0d9488',
+  'Advanced Array Methods': '#65a30d',
 };
+const accentOf = (cat) => CATEGORY_ACCENT[cat] || '#64748b';
+const TOTAL_NODES = NODE_TYPES.reduce((n, g) => n + g.items.length, 0);
 
 export default function Sidebar({ width, onAddNode }) {
   const [search, setSearch] = useState('');
+  const q = search.trim().toLowerCase();
+  const resultCount = q ? NODE_TYPES.reduce((n, g) => n + g.items.filter(a => a.label.toLowerCase().includes(q)).length, 0) : 0;
 
   const onDragStart = (event, action) => {
     event.dataTransfer.effectAllowed = 'copy';
@@ -271,7 +286,7 @@ export default function Sidebar({ width, onAddNode }) {
     <div className="library" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--panel-bg)' }}>
       <div className="panel-heading">
         <h2>Node library</h2>
-        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-main)', display: 'grid', placeItems: 'center', width: '32px', height: '32px', borderRadius: '6px' }}><X size={16} /></button>
+        <span className="nl-total-badge">{TOTAL_NODES} nodes</span>
       </div>
 
       <div className="library-content">
@@ -283,26 +298,45 @@ export default function Sidebar({ width, onAddNode }) {
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
+          {search && (
+            <button
+              type="button"
+              className="nl-clear"
+              onClick={() => setSearch('')}
+              title="Clear search"
+              aria-label="Clear search"
+            >
+              <X size={11} />
+            </button>
+          )}
         </label>
+        {search && (
+          <div className="nl-count">
+            <b>{resultCount}</b> result{resultCount === 1 ? '' : 's'} for “{search.trim()}”
+          </div>
+        )}
 
         {NODE_TYPES.map(g => {
-          const actions = g.items.filter(a => a.label.toLowerCase().includes(search.toLowerCase()));
+          const actions = g.items.filter(a => a.label.toLowerCase().includes(q));
           if (!actions.length) return null;
+          const accent = accentOf(g.category);
           return (
-            <section key={g.category}>
+            <section key={g.category} style={{ '--cat': accent }}>
               <div className="category-label">
+                <span className="nl-cat-dot" style={{ background: accent }} />
                 {g.category}
-                <ChevronDown size={11} />
+                <span className="nl-cat-count">{actions.length}</span>
               </div>
               {actions.map(a => {
                 const IconComp = ICONS[a.icon] || Globe;
-                const colors = getCategoryColor(g.category);
                 return (
                   <div
                     role="button"
                     tabIndex={0}
                     className="node-choice"
                     key={a.label}
+                    style={{ '--cat': accent }}
+                    title={a.desc || a.label}
                     draggable={true}
                     onDragStart={(e) => onDragStart(e, a)}
                     onClick={() => {
@@ -333,10 +367,13 @@ export default function Sidebar({ width, onAddNode }) {
                       }
                     }}
                   >
-                    <span className={`choice-symbol ${a.type}`}>
+                    <span className="choice-symbol">
                       <IconComp size={14} />
                     </span>
-                    {a.label}
+                    <span className="nl-text">
+                      <span className="nl-label">{a.label}</span>
+                      {a.desc && <span className="nl-desc">{a.desc}</span>}
+                    </span>
                     <Plus className="add-symbol" />
                   </div>
                 )
@@ -347,8 +384,8 @@ export default function Sidebar({ width, onAddNode }) {
       </div>
 
       <div className="library-footer">
-        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10px', color: 'var(--text-muted)' }}>
-          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--rose)' }}></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>
+          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 0 3px rgba(16,185,129,.15)' }}></span>
           Personal workspace
         </span>
         <ArrowUpRight size={13} color="var(--text-muted)" />

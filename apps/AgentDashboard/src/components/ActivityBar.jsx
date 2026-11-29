@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Files, Search, Puzzle, LayoutTemplate, Settings, Wrench, Sparkles, Code, Blocks, Zap, Plug, Bot } from 'lucide-react';
+import { Files, Search, Puzzle, LayoutTemplate, Settings, Wrench, Sparkles, Code, Blocks, Zap } from 'lucide-react';
 import { HYPERFLOWTriadIcon } from './HarnessAgentSidebar';
 
 const ActivityBar = ({ activeTab, setActiveTab, agentActive, harnessActive, theme = 'light' }) => {
@@ -15,11 +15,9 @@ const ActivityBar = ({ activeTab, setActiveTab, agentActive, harnessActive, them
     { id: 'search', icon: Search, label: 'Search' },
     { id: 'actions', icon: Zap, label: 'Actions' },
     { id: 'templates', icon: LayoutTemplate, label: 'Templates' },
-    { id: 'plugins', icon: Puzzle, label: 'Plugins' },
+    { id: 'extensions', icon: Puzzle, label: 'Extensions, Plugins & MCPs' },
     { id: 'integrations', icon: Blocks, label: 'Integrations' },
     { id: 'code', icon: Code, label: 'Code' },
-    { id: 'mcp', icon: Plug, label: 'MCP' },
-    { id: 'llm_feed', icon: Bot, label: 'ChatGPT' },
   ];
 
   return (

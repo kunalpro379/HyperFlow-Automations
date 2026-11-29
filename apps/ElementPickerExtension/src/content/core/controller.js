@@ -131,6 +131,30 @@
             sendResponse(HF.ActionValidator.testSelector(msg.selector, this.overlay));
             return true;
 
+          case 'INSPECT_SELECTOR_TREE': {
+            const sel = (msg.selector || '').trim();
+            let el = sel ? (HF.SelectorGenerator.queryBySelector(sel)[0] || null) : null;
+            if (!el && msg.eid) {
+              el = this.snapshotBuilder.getElement(msg.eid);
+            }
+            if (!el) {
+              sendResponse({ success: false, error: 'Element not found on active page for tree inspection.' });
+              return true;
+            }
+            const meta = HF.FingerprintExtractor.extract(el);
+            this.overlay.highlightMatches([el]);
+            sendResponse({
+              success: true,
+              selector: meta.selector,
+              optimized: meta.optimized,
+              candidates: meta.candidates,
+              hierarchy: meta.domContext?.structuralHierarchy || [],
+              fingerprint: meta,
+              matchCount: HF.SelectorGenerator.queryBySelector(sel || meta.selector).length
+            });
+            return true;
+          }
+
           case 'VALIDATE_CANDIDATES':
             sendResponse(HF.ActionValidator.validateCandidates(msg.candidates || []));
             return true;

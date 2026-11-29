@@ -216,21 +216,23 @@ def execute_action(node_data: dict):
                     return det
             from engine.BrowserAutomation import optimization_service
             result = optimization_service.execute_prompt_step(node_data)
+            if not isinstance(result, dict):
+                return {"success": True, "output": str(result)}
             if result.get("success") is False and result.get("error"):
-                return {"success": False, "error": result["error"]}
+                return {**result, "success": False, "error": str(result["error"])}
             result.pop("entry", None)
             result.pop("candidate_selectors", None)
-            return {"success": True, "output": result}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
-
-    elif node_type == "browser_automation":
-        try:
-            from engine.BrowserAutomation import optimization_service
-            result = optimization_service.execute_prompt_step(node_data)
-            if not result.get("success", True):
-                return {"success": False, "error": result.get("error", "Browser automation failed"), **result}
-            return {"success": True, **result}
+            summary_out = result.get("output")
+            if isinstance(summary_out, dict):
+                summary_out = summary_out.get("message") or summary_out.get("url") or f"Completed {len(result.get('steps') or []) or 1} action(s)."
+            elif summary_out is None:
+                steps_list = result.get("steps")
+                if isinstance(steps_list, list):
+                    ok_cnt = sum(1 for s in steps_list if isinstance(s, dict) and s.get("success"))
+                    summary_out = f"Completed {ok_cnt}/{len(steps_list)} action(s)."
+                else:
+                    summary_out = result.get("label") or result.get("selector") or "Done"
+            return {**result, "success": bool(result.get("success", True)), "output": str(summary_out)}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -351,6 +353,31 @@ def optimize_browser_selector(payload: dict):
     from engine.BrowserAutomation import optimization_service
     result = optimization_service.optimize_selector(payload)
     return {"success": True, **result}
+
+@app.post("/browser/selector/inspect")
+def browser_selector_inspect(payload: dict):
+    """Inspects an existing selector on the live Extension tab and returns its DOM structural hierarchy."""
+    from engine.BrowserAutomation import optimization_service
+    return optimization_service.inspect_selector_tree(
+        selector=(payload.get("selector") or "").strip(),
+        eid=payload.get("eid"),
+        tab_id=payload.get("tabId"),
+        prompt=(payload.get("prompt") or "").strip(),
+    )
+
+@app.post("/browser/automation/trial-optimize")
+def browser_automation_trial_optimize(payload: dict):
+    """Runs multi-round live trial-and-test Python selector optimization against active Chrome tab."""
+    from engine.BrowserAutomation import optimization_service
+    return optimization_service.trial_optimize_selector(
+        selector=(payload.get("selector") or "").strip(),
+        element_info=payload.get("elementInfo") or payload.get("fingerprint") or {},
+        hierarchy=payload.get("hierarchy") or [],
+        tab_id=payload.get("tabId"),
+        frame_id=payload.get("frameId"),
+        prompt=(payload.get("prompt") or "").strip(),
+        eid=payload.get("eid"),
+    )
 
 @app.post("/browser/snapshot")
 def browser_snapshot(payload: dict):

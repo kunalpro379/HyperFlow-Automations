@@ -72,6 +72,14 @@ class ExtensionBridgeClient:
             tab_id=tab_id,
         )
 
+    def inspect_selector_tree(self, selector: str = "", eid: Optional[str] = None,
+                              tab_id: Optional[int] = None, frame_id: Optional[int] = None) -> Dict[str, Any]:
+        return self.send_command(
+            "INSPECT_SELECTOR_TREE",
+            params={"selector": selector, "eid": eid, "frameId": frame_id},
+            tab_id=tab_id,
+        )
+
     def execute_action(self, command: Dict[str, Any], use_trusted_cdp: bool = False, tab_id: Optional[int] = None) -> Dict[str, Any]:
         return self.send_command(
             "EXECUTE_ACTION",

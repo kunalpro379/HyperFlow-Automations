@@ -221,7 +221,7 @@ class PopupController {
       } else {
         const c = res.count || 0;
         const badgeText = c === 1 ? 'UNIQUE MATCH' : c > 1 ? `${c} MATCHES` : 'NO MATCH';
-        this.el.testerResult.innerHTML = `<span class="badge ${c === 1 ? 'badge-opt' : ''}">${badgeText}</span> <span style="margin-left:6px;color:#09090b;font-weight:500;">visible=${res.visible} &middot; enabled=${res.enabled}</span>`;
+        this.el.testerResult.innerHTML = `<span class="tag ${c === 1 ? 'primary' : ''}">${badgeText}</span> <span style="margin-left:6px;color:#09090b;font-weight:500;">visible=${res.visible} &middot; enabled=${res.enabled}</span>`;
       }
     });
 
@@ -300,23 +300,23 @@ class PopupController {
     this.el.candidateList.innerHTML = '';
     const candidates = meta.candidates || [];
     if (!candidates.length) {
-      this.el.candidateList.innerHTML = `<div class="code-box">${primarySel}</div>`;
+      this.el.candidateList.innerHTML = `<div class="code-strip">${primarySel}</div>`;
     } else {
       candidates.forEach((cand, idx) => {
         const row = document.createElement('div');
         row.className = 'candidate-row';
         row.innerHTML = `
-          <div style="flex:1;overflow:hidden;">
-            <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
-              <span class="badge ${idx === 0 ? 'badge-opt' : 'badge-uniq'}">${cand.strategy}</span>
-              <span style="color:#71717a;font-size:10px;font-weight:500;">Score ${cand.score}</span>
-              ${cand.isUnique ? '<span class="badge badge-uniq">Unique</span>' : `<span class="badge">${cand.matchCount} matches</span>`}
+          <div style="flex:1;min-width:0;">
+            <div class="cand-meta">
+              <span class="tag ${idx === 0 ? 'primary' : ''}">${cand.strategy}</span>
+              <span>Score ${cand.score}</span>
+              <span>${cand.isUnique ? 'Unique' : `${cand.matchCount} matches`}</span>
             </div>
-            <div class="code-box" style="padding:5px 7px;font-size:10.5px;"></div>
+            <div class="cand-selector"></div>
           </div>
           <button class="btn btn-secondary btn-sm">Copy</button>
         `;
-        row.querySelector('.code-box').textContent = cand.selector;
+        row.querySelector('.cand-selector').textContent = cand.selector;
         const copyBtn = row.querySelector('button');
         copyBtn.addEventListener('click', () => {
           navigator.clipboard.writeText(cand.selector);
@@ -344,15 +344,15 @@ class PopupController {
       d.className = 'candidate-row';
       d.style.cursor = 'pointer';
       d.innerHTML = `
-        <div style="flex:1;overflow:hidden;">
-          <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
-            <span class="badge badge-opt">${item.tag}</span>
-            <span style="color:#71717a;font-size:10px;">${item.timestamp}</span>
+        <div style="flex:1;min-width:0;">
+          <div class="cand-meta">
+            <span class="tag primary">${item.tag}</span>
+            <span>${item.timestamp}</span>
           </div>
-          <div class="code-box" style="padding:5px 7px;font-size:10.5px;"></div>
+          <div class="cand-selector"></div>
         </div>
       `;
-      d.querySelector('.code-box').textContent = item.selector || '';
+      d.querySelector('.cand-selector').textContent = item.selector || '';
       d.addEventListener('click', () => {
         this.renderElementDetails(item.full);
         document.querySelector('[data-tab="tab-inspect"]')?.click();

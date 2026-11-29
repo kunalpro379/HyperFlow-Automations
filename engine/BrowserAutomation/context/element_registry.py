@@ -20,22 +20,19 @@ class ElementRegistry:
 
         for idx, el in enumerate(snapshot.get("elements", []), 1):
             eid = el.get("eid") or f"E{idx}"
-            if "bestSelector" in el and el.get("bestSelector"):
-                entry = dict(el)
-                entry["eid"] = eid
-                if "candidates" not in entry:
-                    opt = SelectorOptimizer.optimize(entry)
-                    entry["candidates"] = opt["candidates"]
-                    entry["optimized"] = opt["optimized"]
-            else:
-                opt = SelectorOptimizer.optimize(el)
-                entry = dict(el)
-                entry["eid"] = eid
-                entry["bestSelector"] = opt["optimized"]["selector"]
-                entry["strategy"] = opt["optimized"]["strategy"]
-                entry["score"] = opt["optimized"]["score"]
-                entry["optimized"] = opt["optimized"]
-                entry["candidates"] = opt["candidates"]
+            entry = dict(el)
+            entry["eid"] = eid
+            opt = SelectorOptimizer.optimize(entry)
+            entry["candidates"] = opt["candidates"]
+            entry["optimized"] = opt["optimized"]
+            opt_top = opt["optimized"] or {}
+            if opt_top.get("selector") and (
+                not entry.get("bestSelector")
+                or not opt_top.get("fragile")
+            ):
+                entry["bestSelector"] = opt_top["selector"]
+                entry["strategy"] = opt_top.get("strategy", "optimized")
+                entry["score"] = opt_top.get("score", 0)
             self.entries[eid] = entry
 
     def get(self, eid: str) -> Optional[Dict[str, Any]]:

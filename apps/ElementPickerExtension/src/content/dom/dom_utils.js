@@ -5,9 +5,23 @@
 
   const DYNAMIC_ID_PATTERNS = [
     /-\d+$/, /_\d+$/, /^\d+/, /\d{4,}/,
+    /^_r_[0-9a-zA-Z_-]*_?$/i, /^«r[0-9a-z]+»$/i,
     /^id[-_]?\d+/i, /^ember\d+/i, /^input[-_]?\d+/i, /^btn[-_]?\d+/i,
     /^component[-_]?/i, /^guid[-_]?/i, /^chakra[-_]?/i, /^headlessui[-_]?/i,
-    /^mui[-_]?/i, /^css[-_]?/i, /^jsx[-_]?/i, /^ng[-_]?/i, /^v[-_]?\d+/i
+    /^radix[-_]?/i, /^reach[-_]?/i, /^react-aria[-_]?/i, /^floating[-_]?/i,
+    /^rc[-_]?[a-z0-9]*\d/i, /^mui[-_]?/i, /^css[-_]?/i, /^jsx[-_]?/i, /^ng[-_]?/i, /^v[-_]?\d+/i
+  ];
+
+  const UTILITY_CLASS_PATTERNS = [
+    /^(flex|inline-flex|grid|inline-grid|block|inline-block|inline|hidden|contents|table)$/,
+    /^(relative|absolute|fixed|sticky|static)$/,
+    /^(items|justify|content|self|place)-(start|end|center|between|around|evenly|stretch|baseline)$/,
+    /^(flex)-(row|col|wrap|nowrap|1|auto|initial|none|grow|shrink)/,
+    /^(w|h|min-w|min-h|max-w|max-h|size)-/,
+    /^(p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|space-[xy])-/,
+    /^(bg|text|font|leading|tracking|border|rounded|shadow|opacity|z|overflow|cursor|select|pointer-events|transition|duration|ease|animate|top|right|bottom|left|inset)-/,
+    /^(rounded|border|shadow|truncate|underline|uppercase|lowercase|capitalize|antialiased)$/,
+    /^(d-flex|d-block|d-none|d-grid|col-|row-|container(-fluid)?|sr-only)$/
   ];
 
   class DOMUtils {
@@ -20,11 +34,14 @@
       const trimmed = id.trim();
       if (trimmed.length < 2 || trimmed.length > 60) return false;
       if (/:r[0-9a-z]+:/i.test(trimmed)) return false;
+      if (/^_r_[0-9a-zA-Z_-]{1,12}_?$/i.test(trimmed)) return false;
       if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(trimmed)) return false;
       for (const pat of DYNAMIC_ID_PATTERNS) {
         if (pat.test(trimmed)) return false;
       }
       if (/^[a-f0-9]{8,}$/i.test(trimmed)) return false;
+      // Short cryptic tokens starting with _ (e.g. _a1b2c_)
+      if (/^_[a-z0-9]{1,8}_?$/i.test(trimmed)) return false;
       return true;
     }
 
@@ -32,10 +49,13 @@
       if (!cls || typeof cls !== 'string') return false;
       const trimmed = cls.trim();
       if (trimmed.length < 2 || trimmed.length > 45) return false;
-      if (/[\[\]\/\:\%]/.test(trimmed)) return false;
-      if (/^css-[a-z0-9]+/i.test(trimmed) || /^sc-[a-z0-9]+/i.test(trimmed)) return false;
+      if (/[\[\]\/\:\%!]/.test(trimmed)) return false;
+      if (/^(css|sc|emotion|styled)-[a-z0-9]+/i.test(trimmed)) return false;
       if (/__[a-z0-9]{5,}/i.test(trimmed)) return false;
       if (/^[a-z0-9]{6,12}$/i.test(trimmed) && !/[-_]/.test(trimmed) && /\d/.test(trimmed)) return false;
+      for (const pat of UTILITY_CLASS_PATTERNS) {
+        if (pat.test(trimmed)) return false;
+      }
       return true;
     }
 

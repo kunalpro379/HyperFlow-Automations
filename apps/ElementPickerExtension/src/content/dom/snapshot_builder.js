@@ -68,7 +68,7 @@
         if (viewportOnly && !DOMUtils.isInViewport(el)) continue;
         if (!DOMUtils.isInteractive(el)) continue;
 
-        const fp = FingerprintExtractor.extract(el, { skipCandidates: true });
+        const fp = FingerprintExtractor.extract(el, { skipCandidates: true, skipHierarchy: true });
         const relevance = this._scoreRelevance(el, fp, queryTokens, actionFilter);
         scored.push({ el, fp, relevance });
       }
@@ -81,16 +81,23 @@
         const eid = `E${this._counter}`;
         this._registry.set(eid, el);
         const candidates = HF.SelectorGenerator.generateCandidates(el);
+        const hierarchy = FingerprintExtractor.getStructuralHierarchy(el, 8);
         const best = candidates[0] || { strategy: 'css_path', selector: fp.selector, score: 30, isUnique: false };
 
         return {
           eid,
           tag: fp.tag,
+          id: DOMUtils.isStableId(fp.id) ? fp.id : '',
+          classes: (fp.classes || []).filter((c) => DOMUtils.isStableClass(c)).slice(0, 4),
           role: fp.role,
           type: fp.type || '',
           name: fp.accessibleName || fp.label || '',
+          nameAttr: fp.name || '',
+          ariaLabel: fp.ariaLabel || '',
           placeholder: fp.placeholder || '',
+          testId: fp.testId || '',
           text: fp.text.slice(0, 60),
+          attributes: fp.allAttributes || {},
           visible: fp.isVisible,
           enabled: !fp.isDisabled,
           inViewport: fp.position.inViewport,
@@ -99,6 +106,8 @@
           strategy: best.strategy,
           score: best.score,
           isUnique: best.isUnique,
+          candidates: candidates.slice(0, 10),
+          structuralHierarchy: hierarchy,
           relevance
         };
       });

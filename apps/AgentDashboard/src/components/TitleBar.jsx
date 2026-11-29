@@ -3,6 +3,7 @@ import {
   Minus, Square, Copy, X, ShieldCheck, Globe, ExternalLink,
   ChevronDown, ChevronRight, User, Layers, BarChart2, Settings, Keyboard, Palette
 } from 'lucide-react';
+import UserAvatar, { getUserDisplayName, getUserTeamName } from './UserAvatar';
 
 export default function TitleBar({
   currentProject,
@@ -198,29 +199,9 @@ export default function TitleBar({
               background: isLight ? '#ffffff' : 'rgba(255,255,255,0.06)',
               cursor: 'pointer',
             }}
-            title="Account, Profiles & Settings"
+            title={`${getUserDisplayName(user)} — Account, Profiles & Settings`}
           >
-            <span
-              style={{
-                width: '20px',
-                height: '20px',
-                borderRadius: '50%',
-                background: '#22c55e',
-                color: '#ffffff',
-                fontSize: '10px',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {(user?.displayName || user?.username || user?.email || 'HF')
-                .split(/\s+/)
-                .map(w => w[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
+            <UserAvatar user={user} size={20} />
             <ChevronDown size={11} color={isLight ? '#475569' : '#94a3b8'} />
           </button>
 
@@ -244,7 +225,7 @@ export default function TitleBar({
               {[
                 {
                   icon: User,
-                  label: `Hyperflow Account (${user?.email || user?.username || 'Local'} - My Team)`,
+                  label: `${getUserDisplayName(user)} (${user?.email || user?.username || getUserTeamName(user)})`,
                   onClick: () => (onOpenProfile ? onOpenProfile() : onOpenAuth?.()),
                 },
                 {

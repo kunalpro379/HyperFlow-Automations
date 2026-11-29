@@ -53,18 +53,19 @@ export class ServerBridge {
               return;
             }
             buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
+            const lines = buffer.split(/\r?\n/);
             buffer = lines.pop() || '';
 
             let eventType = '';
             let eventData = '';
-            for (const line of lines) {
+            for (const rawLine of lines) {
+              const line = rawLine.replace(/\r$/, '');
               if (line.startsWith('event:')) {
                 eventType = line.slice(6).trim();
               } else if (line.startsWith('data:')) {
-                eventData = line.slice(5).trim();
-              } else if (line === '' && eventType) {
-                this._dispatchEvent(eventType, eventData);
+                eventData += (eventData ? '\n' : '') + line.slice(5).trim();
+              } else if (line === '' && (eventType || eventData)) {
+                this._dispatchEvent(eventType || 'message', eventData);
                 eventType = '';
                 eventData = '';
               }

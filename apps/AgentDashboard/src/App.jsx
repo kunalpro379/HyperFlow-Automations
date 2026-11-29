@@ -67,9 +67,22 @@ import ProfileView from './components/ProfileView';
 import SettingsView from './components/SettingsView';
 import LandingPortal from './components/LandingPortal';
 import VSCodeWelcomeView from './components/VSCodeWelcomeView';
-import LLMResponseSidebar from './components/LLMResponseSidebar';
 import HarnessAgentView from './components/HarnessAgentView';
+import ExtensionsView from './components/ExtensionsView';
+import TemplatesView from './components/TemplatesView';
 import './index.css';
+
+const WORKFLOW_TEMPLATES = [
+  { label: 'Production LangGraph Multi-Agent (Store, Send, Eval & HITL)', template: PRODUCTION_LANGGRAPH_AGENT_TEMPLATE },
+  { label: 'Multi-Agent Swarm (Supervisor & Router)', template: MULTI_AGENT_SUPERVISOR_TEMPLATE },
+  { label: 'Consensus & Peer Review Loop', template: CONSENSUS_PEER_REVIEW_TEMPLATE },
+  { label: 'Human-in-the-Loop (HITL Approval)', template: HUMAN_IN_THE_LOOP_TEMPLATE },
+  { label: 'Memory & LangGraph State Manager', template: STATE_AND_MEMORY_TEMPLATE },
+  { label: 'Autonomous Research & Tool Agent', template: RESEARCH_AND_TOOL_USE_TEMPLATE },
+  { label: 'ChatGPT Automation', template: CHATGPT_TEMPLATE },
+  { label: 'Playwright MCP Agent', template: MCP_PLAYWRIGHT_TEMPLATE },
+  { label: 'Excel MCP Automation', template: MCP_EXCEL_TEMPLATE },
+];
 
 // Edge normalizer helper: ensures clean solid edges without idle dots,
 // with proper unidirectional (single arrow) and bidirectional (both ends arrow) configurations.
@@ -408,8 +421,6 @@ function MainApp() {
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [isHarnessOpen, setIsHarnessOpen] = useState(false);
-  const [isLLMFeedOpen, setIsLLMFeedOpen] = useState(false);
-  const [llmMessages, setLlmMessages] = useState([]);
   const [leftWidth, setLeftWidth] = useState(320);
   const [rightWidth, setRightWidth] = useState(380);
   const [agentSteps, setAgentSteps] = useState({});
@@ -418,7 +429,7 @@ function MainApp() {
   const [clipboardNodes, setClipboardNodes] = useState([]);
   const [selectedCanvasNodes, setSelectedCanvasNodes] = useState([]);
 
-  const isCanvasView = !['harness', 'code', 'settings', 'extensions', 'integrations'].includes(activeTab);
+  const isCanvasView = !['harness', 'code', 'settings', 'extensions', 'integrations', 'templates'].includes(activeTab);
 
   // Clear selectedNode if it has been deleted from nodes
   useEffect(() => {
@@ -451,8 +462,9 @@ function MainApp() {
       setIsLeftPanelOpen(false);
       return;
     }
-    if (tab === 'llm_feed') {
-      setIsLLMFeedOpen(prev => !prev);
+    if (tab === 'plugins' || tab === 'mcp' || tab === 'extensions') {
+      setActiveTab('extensions');
+      setIsLeftPanelOpen(false);
       return;
     }
     if (tab === 'code') {
@@ -482,7 +494,7 @@ function MainApp() {
       setIsLeftPanelOpen(false);
       return;
     }
-    if (tab === 'extensions' || tab === 'settings' || tab === 'integrations') {
+    if (tab === 'extensions' || tab === 'settings' || tab === 'integrations' || tab === 'templates') {
       setActiveTab(tab);
       setIsLeftPanelOpen(false);
       return;
@@ -511,7 +523,8 @@ function MainApp() {
     const startX = e.clientX;
     const startWidth = leftWidth;
     const onMouseMove = (ev) => {
-      setLeftWidth(Math.max(150, Math.min(600, startWidth + (ev.clientX - startX))));
+      const maxLeft = Math.max(240, Math.min(600, window.innerWidth - 280));
+      setLeftWidth(Math.max(150, Math.min(maxLeft, startWidth + (ev.clientX - startX))));
     };
     const onMouseUp = () => {
       document.removeEventListener('mousemove', onMouseMove);
@@ -526,7 +539,8 @@ function MainApp() {
     const startX = e.clientX;
     const startWidth = rightWidth;
     const onMouseMove = (ev) => {
-      setRightWidth(Math.max(280, Math.min(400, startWidth - (ev.clientX - startX))));
+      const maxRight = Math.max(360, window.innerWidth - 80);
+      setRightWidth(Math.max(280, Math.min(maxRight, startWidth - (ev.clientX - startX))));
     };
     const onMouseUp = () => {
       document.removeEventListener('mousemove', onMouseMove);
@@ -535,6 +549,15 @@ function MainApp() {
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
   };
+
+  useEffect(() => {
+    const handleWindowResize = () => {
+      setLeftWidth(w => Math.min(w, Math.max(180, window.innerWidth - 360)));
+      setRightWidth(w => Math.min(w, Math.max(320, window.innerWidth - 72)));
+    };
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
 
   const handleDeploy = async () => {
     setIsDeploying(true);
@@ -775,6 +798,8 @@ function MainApp() {
     setNodes(template.nodes);
     setEdges(normalizeEdges(template.edges));
     setSelectedNode(null);
+    setActiveTab('files');
+    setIsLeftPanelOpen(true);
   };
 
   const handleCutNodes = () => {
@@ -810,28 +835,6 @@ function MainApp() {
   useEffect(() => {
     const eventSource = new EventSource('http://localhost:3000/api/stream');
     eventSource.addEventListener('agent_log', (e) => { const data = JSON.parse(e.data); setAgentLogs((logs) => [...logs, data.message]); setShowReasoning(true); });
-    eventSource.addEventListener('llm_message', (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setLlmMessages(prev => {
-          // Check if message with identical id already exists
-          if (data.id && prev.some(m => m.id === data.id)) return prev;
-          return [...prev, {
-            id: data.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-            nodeId: data.nodeId,
-            nodeLabel: data.nodeLabel || 'AI Model',
-            provider: data.provider || 'LLM',
-            model: data.model || '',
-            prompt: data.prompt || '',
-            response: data.response || data.content || '',
-            type: data.type || 'response',
-            timestamp: data.timestamp || new Date().toLocaleTimeString()
-          }];
-        });
-      } catch (err) {
-        console.error('Failed to parse llm_message:', err);
-      }
-    });
     eventSource.addEventListener('workflow_start', () => {
       setIsRunning(true);
       setIsPaused(false);
@@ -1071,7 +1074,7 @@ function MainApp() {
     eventSource.addEventListener('element_picked', (e) => {
       const data = JSON.parse(e.data);
       const activeSelNode = selectedNodeRef.current;
-      if (!data.nodeId && activeSelNode?.data?.type === 'browser_automation') {
+      if (activeSelNode?.data?.type === 'browser_automation' && (!data.nodeId || data.nodeId === activeSelNode.id)) {
         setNodes(nds => nds.map(n => n.id === activeSelNode.id ? {
           ...n,
           data: {
@@ -1239,7 +1242,52 @@ function MainApp() {
       setFormRequest(data);
     });
 
-    return () => eventSource.close();
+    // Chat surfaces commit recorded/resolved browser steps here → they become
+    // finetuned entries in the node's Action Space (node.data.actions), which
+    // execute deterministically and self-heal only on failure.
+    const onCommitBrowserSteps = (ev) => {
+      const { nodeId, steps = [], actions = null } = ev.detail || {};
+      if (!steps.length) return;
+      setNodes(nds => {
+        const isBrowserNode = (n) => ['browser_agent', 'browser_automation'].includes(n.data?.type || n.data?.nodeType || '');
+        let target = nodeId ? nds.find(n => n.id === nodeId) : null;
+        if (!target) {
+          const sel = selectedNodeRef.current;
+          target = (sel && isBrowserNode(sel)) ? sel : (nds.find(isBrowserNode) || null);
+        }
+        if (!target) {
+          showToast('No browser node on canvas — add a Browser Agent / Browser Automation node first.');
+          return nds;
+        }
+        const prev = Array.isArray(target.data.actions) ? target.data.actions : [];
+        const src = (actions && actions.length ? actions : steps);
+        const items = src.map((a, i) => ({
+          id: a.id || `act_chat_${Date.now()}_${i}`,
+          action: a.action || 'click',
+          prompt: a.prompt || a.label || '',
+          selector: a.selector || '',
+          eid: a.eid || '',
+          value: a.value || '',
+          inVar: a.inVar || '',
+          outVar: a.outVar || `step_${prev.length + i + 1}_result`,
+          candidates: a.candidates || [],
+          selectorStrategy: a.selectorStrategy || '',
+          timeout: a.timeout || 8000,
+          autoHeal: a.autoHeal !== false,
+          source: 'chat',
+        }));
+        showToast(`Committed ${items.length} finetuned action(s) → ${target.data?.label || target.id} Action Space`);
+        return nds.map(n => n.id === target.id
+          ? { ...n, data: { ...n.data, actions: [...prev, ...items] } }
+          : n);
+      });
+    };
+    window.addEventListener('hf-commit-browser-steps', onCommitBrowserSteps);
+
+    return () => {
+      eventSource.close();
+      window.removeEventListener('hf-commit-browser-steps', onCommitBrowserSteps);
+    };
   }, []);
 
   const onConnect = useCallback(
@@ -1887,16 +1935,13 @@ function MainApp() {
         license={license}
         onOpenAuth={() => setShowAuthModal(true)}
         onOpenProfile={openProfilePage}
-        onToggleLLMFeed={() => setIsLLMFeedOpen(prev => !prev)}
-        isLLMFeedOpen={isLLMFeedOpen}
-        llmMessageCount={llmMessages.length}
         activeTab={activeTab}
         isCanvasView={isCanvasView}
       />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <ActivityBar activeTab={activeTab} setActiveTab={handleSetActiveTab} agentActive={activeTab === 'harness'} harnessActive={activeTab === 'harness'} theme={theme} />
         <ReactFlowProvider>
-          {isLeftPanelOpen && (
+          {isCanvasView && isLeftPanelOpen && (
             <LeftPanel
               width={leftWidth}
               activeTab={activeTab}
@@ -1931,17 +1976,7 @@ function MainApp() {
                   }
                 });
               }}
-              templates={[
-                { label: 'Production LangGraph Multi-Agent (Store, Send, Eval & HITL)', template: PRODUCTION_LANGGRAPH_AGENT_TEMPLATE },
-                { label: 'Multi-Agent Swarm (Supervisor & Router)', template: MULTI_AGENT_SUPERVISOR_TEMPLATE },
-                { label: 'Consensus & Peer Review Loop', template: CONSENSUS_PEER_REVIEW_TEMPLATE },
-                { label: 'Human-in-the-Loop (HITL Approval)', template: HUMAN_IN_THE_LOOP_TEMPLATE },
-                { label: 'Memory & LangGraph State Manager', template: STATE_AND_MEMORY_TEMPLATE },
-                { label: 'Autonomous Research & Tool Agent', template: RESEARCH_AND_TOOL_USE_TEMPLATE },
-                { label: 'ChatGPT Automation', template: CHATGPT_TEMPLATE },
-                { label: 'Playwright MCP Agent', template: MCP_PLAYWRIGHT_TEMPLATE },
-                { label: 'Excel MCP Automation', template: MCP_EXCEL_TEMPLATE }
-              ]}
+              templates={WORKFLOW_TEMPLATES}
               onAddNode={(nodeData) => {
                 const position = { x: 250, y: 150 };
                 const newNode = {
@@ -1957,30 +1992,32 @@ function MainApp() {
             />
           )}
 
-          {/* Left Resizer / Toggle */}
-          <div
-            onMouseDown={startDragLeft}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'var(--panel-bg)', width: '10px', cursor: 'col-resize',
-              borderRight: '1px solid var(--border-color)', position: 'relative', zIndex: 10
-            }}
-          >
+          {/* Left Resizer / Toggle (only in canvas views) */}
+          {isCanvasView && (
             <div
-              onClick={(e) => { e.stopPropagation(); setIsLeftPanelOpen(!isLeftPanelOpen); }}
-              className="circle-toggle"
+              onMouseDown={startDragLeft}
               style={{
-                position: 'fixed', right: '-12px', width: '22px', height: '22px',
-                borderRadius: '50%', background: 'var(--panel-bg)',
-                border: '1px solid var(--border-color)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: 'pointer', zIndex: 20,
-                boxShadow: '0 2px 5px rgba(0,0,0,0.15)'
+                background: 'var(--panel-bg)', width: '10px', cursor: 'col-resize',
+                borderRight: '1px solid var(--border-color)', position: 'relative', zIndex: 10
               }}
             >
-              <span style={{ color: 'var(--text-muted)', fontSize: '9px', userSelect: 'none' }}>{isLeftPanelOpen ? '◀' : '▶'}</span>
+              <div
+                onClick={(e) => { e.stopPropagation(); setIsLeftPanelOpen(!isLeftPanelOpen); }}
+                className="circle-toggle"
+                style={{
+                  position: 'fixed', right: '-12px', width: '22px', height: '22px',
+                  borderRadius: '50%', background: 'var(--panel-bg)',
+                  border: '1px solid var(--border-color)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', zIndex: 20,
+                  boxShadow: '0 2px 5px rgba(0,0,0,0.15)'
+                }}
+              >
+                <span style={{ color: 'var(--text-muted)', fontSize: '9px', userSelect: 'none' }}>{isLeftPanelOpen ? '◀' : '▶'}</span>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Canvas or Code Editor */}
           {activeTab === 'code' ? (
@@ -2015,75 +2052,46 @@ function MainApp() {
               isBypassed={isBypassed}
               initialSection={settingsSection}
             />
+          ) : activeTab === 'templates' ? (
+            <TemplatesView
+              templates={WORKFLOW_TEMPLATES}
+              theme={theme}
+              showToast={showToast}
+              onLoadTemplate={(tpl, label) => {
+                loadTemplate(tpl);
+                showToast(label ? `Loaded template: ${label}` : 'Loaded workflow template');
+              }}
+              onBlankWorkflow={() => {
+                clearFlow();
+                setActiveTab('files');
+                setIsLeftPanelOpen(true);
+              }}
+            />
           ) : activeTab === 'extensions' ? (
-            <div style={{ flex: 1, position: 'relative', background: 'var(--bg-color)', color: 'var(--text-main)', padding: '60px 120px', overflowY: 'auto' }}>
-              <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, marginBottom: '8px' }}>
-                  <Blocks size={14} /> Node Packs
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h1 style={{ fontSize: '28px', fontWeight: 600, margin: 0 }}>Plugins</h1>
-                  <span style={{ fontSize: '11px', color: 'var(--success)', background: 'var(--success-soft)', padding: '4px 10px', borderRadius: '12px', fontWeight: 600 }}>4 enabled</span>
-                </div>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '0 0 32px 0' }}>The right tools for your next workflow.</p>
-
-                <div style={{ position: 'relative', marginBottom: '32px' }}>
-                  <Search size={16} style={{ position: 'fixed', left: '12px', top: '10px', color: 'var(--text-muted)' }} />
-                  <input placeholder="Search plugins..." style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 12px 10px 36px', color: 'var(--text-main)', fontSize: '13px', width: '350px' }} />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                  {/* Card 1 */}
-                  <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--success-soft)', color: 'var(--success)', display: 'grid', placeItems: 'center' }}><Globe size={20} /></div>
-                      <div style={{ width: '36px', height: '20px', background: 'var(--text-main)', borderRadius: '10px', position: 'relative' }}>
-                        <div style={{ width: '16px', height: '16px', background: 'var(--bg-color)', borderRadius: '50%', position: 'fixed', top: '2px', right: '2px' }} />
-                      </div>
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>Browser</div>
-                    <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: '8px' }}>Browser automation</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '32px', flex: 1 }}>Navigation and element actions for your workflow.</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      <span>v1.2.0</span>
-                      <span style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}><CheckCircle size={12} /> Enabled</span>
-                    </div>
-                  </div>
-                  {/* Card 2 */}
-                  <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', color: 'var(--text-main)', display: 'grid', placeItems: 'center' }}><Monitor size={20} /></div>
-                      <div style={{ width: '36px', height: '20px', background: 'var(--text-main)', borderRadius: '10px', position: 'relative' }}>
-                        <div style={{ width: '16px', height: '16px', background: 'var(--bg-color)', borderRadius: '50%', position: 'fixed', top: '2px', right: '2px' }} />
-                      </div>
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>Desktop</div>
-                    <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: '8px' }}>Windows tools</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '32px', flex: 1 }}>Application and desktop automation nodes.</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      <span>v1.0.4</span>
-                      <span style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}><CheckCircle size={12} /> Enabled</span>
-                    </div>
-                  </div>
-                  {/* Card 3 */}
-                  <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-                      <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', color: 'var(--text-main)', display: 'grid', placeItems: 'center' }}><Blocks size={20} /></div>
-                      <div style={{ width: '36px', height: '20px', background: 'var(--text-main)', borderRadius: '10px', position: 'relative' }}>
-                        <div style={{ width: '16px', height: '16px', background: 'var(--bg-color)', borderRadius: '50%', position: 'fixed', top: '2px', right: '2px' }} />
-                      </div>
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>MCP</div>
-                    <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: '8px' }}>Playwright MCP</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '32px', flex: 1 }}>Accessibility snapshots and coordinate-based automation using Playwright MCP capabilities.</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      <span>v1.0.0</span>
-                      <span style={{ color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '4px' }}><CheckCircle size={12} /> Enabled</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ExtensionsView
+              theme={theme}
+              showToast={showToast}
+              onAddNode={(nodeData) => {
+                const position = { x: 250 + Math.random() * 60, y: 150 + Math.random() * 60 };
+                const newNode = {
+                  id: `node_${Date.now()}`,
+                  type: 'customNode',
+                  position,
+                  data: { ...nodeData },
+                };
+                setNodes((nds) => {
+                  const n = nds.concat(newNode);
+                  saveHistory(n, edges);
+                  return n;
+                });
+                setSelectedNode(newNode);
+                setIsRightPanelOpen(true);
+              }}
+              onNavigateCanvas={() => {
+                setActiveTab('files');
+                setIsLeftPanelOpen(true);
+              }}
+            />
           ) : activeTab === 'integrations' ? (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--canvas-bg)', color: 'var(--text-main)', overflow: 'hidden' }}>
               <div style={{ padding: '40px 60px 0 60px', flexShrink: 0 }}>
@@ -2164,7 +2172,8 @@ function MainApp() {
                             };
                             setNodes(nds => nds.concat(newNode));
                             setSelectedNode(newNode);
-                            setActiveActivity('canvas');
+                            setActiveTab('files');
+                            setIsLeftPanelOpen(true);
                             showToast(`Added ${capitalized} Integration Node to Canvas!`);
                           }}
                           style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', transition: 'transform 0.2s, box-shadow 0.2s', cursor: 'pointer' }}
@@ -2678,15 +2687,6 @@ function MainApp() {
         {isAgentOpen && (
           <AgentPanel onClose={() => setIsAgentOpen(false)} agentLogs={agentLogs} />
         )}
-
-        {/* Dedicated LLM Responses & Thinking Stream Sidebar */}
-        <LLMResponseSidebar
-          isOpen={isLLMFeedOpen}
-          onClose={() => setIsLLMFeedOpen(false)}
-          messages={llmMessages}
-          onClear={() => setLlmMessages([])}
-          theme={theme}
-        />
 
         {/* MCP Support Agent Prompt & Dynamic Server Drawer */}
         <McpPromptDrawer

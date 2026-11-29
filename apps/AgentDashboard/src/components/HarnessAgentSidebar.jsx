@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { formatStreamingThought, StatusTickIcon, PlanDotGridIcon, HitlMarkdown } from './HarnessAgentView';
+import { ActionCard, BrowserStepCard, BrowserToolkit, browserSnapshot, browserHealStep, browserResolveSelector, queryToSelector, createEventDeduper, browserStepToAction, commitStepsToNode, stepsToContextText } from './chat';
 import {
   Bot,
   Sparkles,
@@ -32,7 +33,13 @@ import {
   CheckCircle2,
   XCircle,
   RotateCcw,
-  Loader2
+  Loader2,
+  Pencil,
+  Camera,
+  AlertTriangle,
+  Info,
+  Braces,
+  FileCode2
 } from 'lucide-react';
 
 // Hyperflow Graph DAG icon (crisp monochrome/black workflow graph mark)
@@ -86,6 +93,14 @@ export default function HarnessAgentSidebar({
   const [pendingHITL, setPendingHITL] = useState(null);
   const [collapsedThoughts, setCollapsedThoughts] = useState({});
   const [collapsedCommands, setCollapsedCommands] = useState({});
+  const [editingUser, setEditingUser] = useState(null); // {idx, text}
+  const [toolStatus, setToolStatus] = useState('');
+  const [busyStepId, setBusyStepId] = useState(null);
+  const [committedSteps, setCommittedSteps] = useState([]);
+  const contextStepsRef = useRef([]);
+  const [snapOpen, setSnapOpen] = useState({});
+  const [resultOpen, setResultOpen] = useState({});
+  const seenEventsRef = useRef(createEventDeduper());
 
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -145,6 +160,7 @@ export default function HarnessAgentSidebar({
 
   const handleStreamEvent = (event) => {
     if (!event || !event.type) return;
+    if (seenEventsRef.current(event)) return; // same event arrives via chat stream + global bus
     const payload = event.data && typeof event.data === 'object' ? { ...event.data, ...event } : event;
     const type = event.type;
 
@@ -229,6 +245,18 @@ export default function HarnessAgentSidebar({
         updated[existingIdx] = { ...curr, nodes: newNodes };
         return updated;
       });
+    } else if (type === 'task_start') {
+      setIsThinking(true);
+    } else if (type === 'sandbox_status' || type === 'adapt_started' || type === 'adapt_completed') {
+      // Status-only events; surface adapt completion as a system note
+      if (type === 'adapt_completed') {
+        setMessages(prev => [...prev, {
+          role: 'system', type: 'text',
+          content: payload?.success === false && payload?.error ? `Sweep error: ${payload.error}` : 'Harness² adaptation sweep completed.'
+        }]);
+      }
+    } else if (type === 'background_wait' || type === 'background_wait_done') {
+      // Waiting states are implied by background_tasks cards; no-op
     } else if (type === 'file_read') {
       setIsThinking(false);
       setMessages(prev => [
@@ -366,8 +394,8 @@ export default function HarnessAgentSidebar({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking, pendingHITL]);
 
-  const handleSend = async () => {
-    const text = input.trim();
+  const sendText = async (rawText) => {
+    const text = String(rawText || '').trim();
     if (!text) return;
 
     const userMsg = { role: 'user', content: text, type: 'text' };
@@ -381,9 +409,10 @@ export default function HarnessAgentSidebar({
       setActiveTabTitle(text.slice(0, 18) + (text.length > 18 ? '...' : ''));
     }
 
-    // Prepare full context
+    // Feed committed/recorded browser actions back as agent context (memory)
+    const ctxText = stepsToContextText(contextStepsRef.current);
     const contextPayload = {
-      message: text,
+      message: ctxText ? `${ctxText}\n\n${text}` : text,
       model: selectedModel,
       activeWorkspace: 'Hyperflow',
       activeCodeFile: activeCodeFile,
@@ -513,6 +542,20 @@ export default function HarnessAgentSidebar({
     }
   };
 
+  const handleSend = () => {
+    const text = input.trim();
+    if (!text) return;
+    setInput('');
+    sendText(text);
+  };
+
+  const handleEditUser = (idx, newText) => {
+    if (!newText) { setEditingUser(null); return; }
+    setMessages(prev => prev.slice(0, idx));
+    setEditingUser(null);
+    setTimeout(() => sendText(newText), 0);
+  };
+
   const handleHITLDecision = async (approved, alwaysAllow = false) => {
     try {
       await fetch('http://localhost:5050/harness/approval', {
@@ -544,6 +587,97 @@ export default function HarnessAgentSidebar({
       e.preventDefault();
       handleSend();
     }
+  };
+
+  // ── Browser automation step handlers ──
+  const browserSteps = messages.filter(m => m.type === 'browser_step').map(m => m.step || {});
+  const lastFailedStep = [...browserSteps].reverse().find(s => s.ok === false || s.error) || null;
+  const patchStep = (idx, patch) => {
+    setMessages(p => p.map((m, i) => (i === idx && m.type === 'browser_step') ? { ...m, step: { ...m.step, ...patch } } : m));
+  };
+  const findStepIdx = (s) => messages.findIndex(m => m.type === 'browser_step' && (m.step?.id === s.id || m.step === s));
+  const getSnap = async () => {
+    const res = await browserSnapshot({ maxElements: 25 });
+    const d = await res.json().catch(() => ({}));
+    return d.snapshot || d.llm_context || {};
+  };
+  const stepResult = (title, kind, body) => setMessages(p => [...p, { role: 'assistant', type: 'browser_result', kind, title, body }]);
+
+  // ── Commit chat steps → Action Space (finetuned deterministic actions) ──
+  const isCommittedStep = (s) => committedSteps.some(c => c === s || (s?.id && c?.id === s.id));
+  const commitSteps = async (steps) => {
+    const list = (steps || []).filter(s => s && !isCommittedStep(s));
+    if (!list.length) return;
+    setToolStatus(`Resolving ${list.length} step(s) for Action Space…`);
+    const actions = [];
+    for (let i = 0; i < list.length; i++) {
+      try {
+        actions.push(await browserStepToAction(list[i], i));
+      } catch {
+        actions.push({
+          action: list[i].action || 'click', prompt: list[i].label || '',
+          selector: list[i].selector || '', value: list[i].value || '',
+          autoHeal: true, source: 'chat',
+        });
+      }
+    }
+    commitStepsToNode(null, list, actions);
+    setCommittedSteps(p => [...p, ...list]);
+    contextStepsRef.current = [...contextStepsRef.current, ...list].slice(-30);
+    setMessages(p => [...p, {
+      role: 'system', type: 'text',
+      content: `[Committed ${actions.length} step(s) to Action Space — deterministic run, self-heals only on failure]`,
+    }]);
+    setToolStatus('');
+  };
+
+  const stepHandlers = {
+    onSave: (idx, newStep) => patchStep(idx, newStep),
+    onRun: async (s) => {
+      setBusyStepId(s.id || 'run');
+      try {
+        const q = s.label || s.target || s.action || '';
+        const res = await queryToSelector({ query: q, actionFilter: s.action || 'click' });
+        const d = await res.json().catch(() => ({}));
+        const mi = findStepIdx(s);
+        if (d.success && d.selector) {
+          if (mi !== -1) patchStep(mi, { selector: d.selector, eid: d.eid || s.eid, validated: true, ok: true, label: `Validated → ${d.eid || d.selector}` });
+          stepResult('Step validated', 'info', `Selector: ${d.selector}\nStrategy: ${d.strategy || '-'} · Score: ${d.score ?? '-'}\nValidated: ${d.validated}`);
+        } else stepResult('Step validation failed', 'error', d.error || 'Could not resolve target on live tab.');
+      } catch (e) { stepResult('Run failed', 'error', String(e?.message || e)); }
+      finally { setBusyStepId(null); }
+    },
+    onHeal: async (s) => {
+      setBusyStepId(s.id || 'heal');
+      try {
+        const snapshot = await getSnap();
+        const res = await browserHealStep({ failedStep: s, error: s.error || '', fingerprint: s.fingerprint || {}, snapshot });
+        const d = await res.json().catch(() => ({}));
+        const mi = findStepIdx(s);
+        const newEid = d.element_id || d.selector || d.replacement_eid || d.new_eid;
+        if (newEid && mi !== -1) {
+          patchStep(mi, { target: newEid, eid: /^E\d+$/i.test(String(newEid)) ? String(newEid).toUpperCase() : s.eid, selector: d.selector || (/^E\d+$/i.test(String(newEid)) ? s.selector : newEid), ok: true, healed: true, error: '', label: `Healed → ${newEid}`, reasoning: d.reasoning || '' });
+        } else stepResult('Heal failed', 'error', d.reasoning || d.error || 'No replacement element found.');
+      } catch (e) { stepResult('Heal failed', 'error', String(e?.message || e)); }
+      finally { setBusyStepId(null); }
+    },
+    onResolve: async (s) => {
+      setBusyStepId(s.id || 'res');
+      try {
+        const snapshot = await getSnap();
+        const q = s.label && s.label !== s.target ? `${s.label} (${s.target || ''})` : (s.target || '');
+        const res = await browserResolveSelector({ query: q, snapshot });
+        const d = await res.json().catch(() => ({}));
+        const mi = findStepIdx(s);
+        const newEid = d.element_id || d.selector || d.replacement_eid || d.new_eid;
+        if (newEid && mi !== -1) {
+          patchStep(mi, { target: newEid, eid: /^E\d+$/i.test(String(newEid)) ? String(newEid).toUpperCase() : s.eid, selector: d.selector || (/^E\d+$/i.test(String(newEid)) ? s.selector : newEid), action: d.action || s.action, ok: true, label: d.reasoning || s.label, confidence: d.confidence });
+        } else stepResult('Resolve failed', d.need_more_context ? 'info' : 'error', d.reasoning || d.error || 'No matching element in the current snapshot.');
+      } catch (e) { stepResult('Resolve failed', 'error', String(e?.message || e)); }
+      finally { setBusyStepId(null); }
+    },
+    onCommit: (s) => commitSteps([s]),
+    isCommitted: isCommittedStep,
   };
 
   const toggleThought = (idx) => {
@@ -718,17 +852,50 @@ export default function HarnessAgentSidebar({
 
         {/* Message Stream */}
         {messages.map((msg, idx) => {
-          // User message bubble (Matches Screenshot 2: rounded bubble top right)
+          // User message bubble (Matches Screenshot 2: rounded bubble top right) — editable
           if (msg.role === 'user') {
+            if (editingUser && editingUser.idx === idx) {
+              return (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <div style={{ width: '88%', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <textarea
+                      value={editingUser.text}
+                      onChange={(e) => setEditingUser({ ...editingUser, text: e.target.value })}
+                      rows={2}
+                      autoFocus
+                      style={{
+                        width: '100%', resize: 'none', fontSize: '13px', lineHeight: 1.5,
+                        borderRadius: '14px', padding: '9px 14px', outline: 'none', fontFamily: 'inherit',
+                        border: `1px solid ${isDark ? '#38bdf8' : '#0284c7'}`,
+                        background: isDark ? '#26262d' : '#f0f0f2', color: isDark ? '#f4f4f5' : '#18181b',
+                      }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                      <button onClick={() => setEditingUser(null)} style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '6px', border: `1px solid ${isDark ? '#3f3f46' : '#d4d4d8'}`, background: 'transparent', color: isDark ? '#d4d4d8' : '#3f3f46', cursor: 'pointer' }}>Cancel</button>
+                      <button onClick={() => handleEditUser(idx, editingUser.text)} disabled={!editingUser.text.trim()} style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, borderRadius: '6px', border: 'none', background: isDark ? '#ffffff' : '#18181b', color: isDark ? '#18181b' : '#ffffff', cursor: 'pointer', opacity: editingUser.text.trim() ? 1 : 0.5 }}>Save & Resend</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div
                 key={idx}
                 style={{
                   display: 'flex',
                   justifyContent: 'flex-end',
+                  alignItems: 'flex-start',
+                  gap: '6px',
                   marginTop: '4px'
                 }}
               >
+                <button
+                  onClick={() => setEditingUser({ idx, text: msg.content || '' })}
+                  title="Edit message"
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: isDark ? '#71717a' : '#9ca3af', padding: '4px', display: 'flex', opacity: 0.6 }}
+                >
+                  <Pencil size={12} />
+                </button>
                 <div
                   style={{
                     background: isDark ? '#26262d' : '#f0f0f2',
@@ -987,6 +1154,97 @@ export default function HarnessAgentSidebar({
                     </div>
                   </div>
                 ))}
+              </div>
+            );
+          }
+
+          // ── File read action card ──
+          if (msg.type === 'read_action') {
+            return (
+              <ActionCard key={idx} kind="read"
+                title={msg.file} subtitle={msg.line} output={msg.snippet || ''}
+                status="Read" isDark={isDark} />
+            );
+          }
+
+          // ── Browser automation step card (editable) ──
+          if (msg.type === 'browser_step') {
+            const s = msg.step || msg;
+            return (
+              <BrowserStepCard
+                key={idx}
+                step={s}
+                index={s.step || idx + 1}
+                isDark={isDark}
+                busy={busyStepId === (s.id || idx)}
+                onSave={stepHandlers.onSave ? (ns) => stepHandlers.onSave(idx, ns) : undefined}
+                onRun={stepHandlers.onRun ? () => stepHandlers.onRun(s) : undefined}
+                onHeal={stepHandlers.onHeal ? () => stepHandlers.onHeal(s) : undefined}
+                onResolve={stepHandlers.onResolve ? () => stepHandlers.onResolve(s) : undefined}
+                onCommit={stepHandlers.onCommit ? () => stepHandlers.onCommit(s) : undefined}
+                committed={!!(s.committed || stepHandlers.isCommitted?.(s))}
+              />
+            );
+          }
+
+          // ── Browser element snapshot card ──
+          if (msg.type === 'browser_snapshot') {
+            const isOpen = snapOpen[idx];
+            const elements = msg.elements || [];
+            return (
+              <div key={idx} style={{ borderRadius: '10px', border: `1px solid ${isDark ? '#27272e' : '#e5e7eb'}`, background: isDark ? '#18181c' : '#fafafa', padding: '10px 12px' }}>
+                <div onClick={() => setSnapOpen(prev => ({ ...prev, [idx]: !prev[idx] }))} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: 'pointer', userSelect: 'none' }}>
+                  <Camera size={13} color={isDark ? '#38bdf8' : '#0284c7'} />
+                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: isDark ? '#e4e4e7' : '#27272a', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {msg.title || 'Element Snapshot'}
+                  </span>
+                  <span style={{ fontSize: '10px', color: isDark ? '#a1a1aa' : '#71717a' }}>{msg.count ?? elements.length} elements</span>
+                  {isOpen ? <ChevronUp size={12} color={isDark ? '#71717a' : '#9ca3af'} /> : <ChevronDown size={12} color={isDark ? '#71717a' : '#9ca3af'} />}
+                </div>
+                {msg.url && <div style={{ fontSize: '10px', color: isDark ? '#71717a' : '#a1a1aa', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{msg.url}</div>}
+                {isOpen && (
+                  <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '180px', overflowY: 'auto' }}>
+                    {elements.map((e, i) => (
+                      <div key={i} style={{ display: 'flex', gap: '6px', fontSize: '10.5px', fontFamily: 'monospace', color: isDark ? '#cbd5e1' : '#475569' }}>
+                        <span style={{ color: isDark ? '#38bdf8' : '#0284c7', fontWeight: 700, minWidth: 26 }}>{e.eid}</span>
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.label || e.action || e.tag || ''}</span>
+                        {e.action && <span style={{ color: isDark ? '#71717a' : '#a1a1aa' }}>{e.action}</span>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          // ── Browser toolkit result card ──
+          if (msg.type === 'browser_result') {
+            const isOpen = resultOpen[idx];
+            const meta = { info: { icon: Info, c: '#0284c7' }, error: { icon: AlertTriangle, c: '#dc2626' }, dsl: { icon: Braces, c: '#7c3aed' }, code: { icon: FileCode2, c: '#059669' }, optimize: { icon: Sparkles, c: '#d97706' } }[msg.kind] || { icon: Info, c: '#0284c7' };
+            const RIcon = meta.icon;
+            return (
+              <div key={idx} style={{ borderRadius: '10px', border: `1px solid ${isDark ? '#27272e' : '#e5e7eb'}`, background: isDark ? '#18181c' : '#fafafa', padding: '10px 12px' }}>
+                <div onClick={() => msg.body && setResultOpen(prev => ({ ...prev, [idx]: !prev[idx] }))} style={{ display: 'flex', alignItems: 'center', gap: '7px', cursor: msg.body ? 'pointer' : 'default', userSelect: 'none' }}>
+                  <RIcon size={13} color={meta.c} />
+                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: isDark ? '#e4e4e7' : '#27272a', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {msg.title || 'Browser result'}
+                  </span>
+                </div>
+                {msg.body && !isOpen && (
+                  <div style={{ fontSize: '11px', color: isDark ? '#a1a1aa' : '#52525b', marginTop: '5px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '60px', overflow: 'hidden' }}>
+                    {String(msg.body).slice(0, 220)}
+                  </div>
+                )}
+                {isOpen && msg.body && (
+                  <pre style={{
+                    margin: '8px 0 0', padding: '8px', borderRadius: '6px', fontSize: '10.5px',
+                    background: isDark ? '#09090b' : '#ffffff', border: `1px solid ${isDark ? '#27272a' : '#e5e7eb'}`,
+                    color: isDark ? '#cbd5e1' : '#334155', overflowX: 'auto', whiteSpace: 'pre-wrap',
+                    fontFamily: (msg.kind === 'code' || msg.kind === 'dsl') ? 'monospace' : 'inherit', maxHeight: '260px', overflowY: 'auto',
+                  }}>
+                    {String(msg.body)}
+                  </pre>
+                )}
               </div>
             );
           }
@@ -1293,6 +1551,23 @@ export default function HarnessAgentSidebar({
 
         <div ref={messagesEndRef} />
       </div>
+
+      {/* ── Browser Automation Toolkit ── */}
+      <BrowserToolkit
+        isDark={isDark}
+        disabled={isThinking || false}
+        steps={browserSteps}
+        lastFailedStep={lastFailedStep ? { ...lastFailedStep, step: lastFailedStep } : null}
+        onPostCard={(card) => setMessages(p => [...p, card])}
+        onStatus={setToolStatus}
+        onCommitAll={(pending) => commitSteps(pending)}
+        committedSteps={committedSteps}
+      />
+      {toolStatus && (
+        <div style={{ fontSize: '9.5px', color: isDark ? '#71717a' : '#a1a1aa', textAlign: 'center', padding: '3px 0', background: isDark ? '#141417' : '#ffffff' }}>
+          {toolStatus}
+        </div>
+      )}
 
       {/* ── Floating Bottom Input Card (Matches Screenshots 1, 2, 3) ── */}
       <div

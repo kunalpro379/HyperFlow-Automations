@@ -4,6 +4,7 @@ Unified facade connecting ExtensionBridgeClient, HarnessAgentClient, SelectorOpt
 DOMFilter, ElementRegistry, EventNormalizer, RecoveryPipeline, and AutomationStore.
 """
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -35,6 +36,217 @@ class BrowserOptimizationService:
 
     def optimize_selector(self, element_info: Dict[str, Any]) -> Dict[str, Any]:
         return SelectorOptimizer.optimize(element_info)
+
+    @staticmethod
+    def _build_hierarchy_from_fingerprint(fp: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Synthesizes a structural hierarchy array from FingerprintExtractor metadata."""
+        if not isinstance(fp, dict):
+            return []
+        dom_ctx = fp.get("domContext") or {}
+        existing = dom_ctx.get("structuralHierarchy") or fp.get("structuralHierarchy")
+        if isinstance(existing, list) and existing:
+            return existing
+
+        from .selectors.rules import is_stable_id, is_stable_class
+        ancs = list(reversed(dom_ctx.get("ancestors") or []))
+        levels: List[Dict[str, Any]] = []
+        for idx, anc in enumerate(ancs):
+            anc_id = anc.get("id") or ""
+            anc_cls = anc.get("class") or ""
+            levels.append({
+                "level": idx,
+                "isTarget": False,
+                "tag": (anc.get("tag") or "div").lower(),
+                "id": anc_id,
+                "idStable": is_stable_id(anc_id),
+                "role": anc.get("role") or "",
+                "classes": [c for c in anc_cls.split() if is_stable_class(c)],
+                "nthOfType": 1,
+            })
+
+        raw_id = fp.get("id") or ""
+        levels.append({
+            "level": len(levels),
+            "isTarget": True,
+            "tag": (fp.get("tag") or fp.get("tagName") or "div").lower(),
+            "id": raw_id,
+            "idStable": is_stable_id(raw_id),
+            "testId": fp.get("testId") or "",
+            "role": fp.get("role") or "",
+            "ariaLabel": fp.get("ariaLabel") or "",
+            "placeholder": fp.get("placeholder") or "",
+            "name": fp.get("name") or "",
+            "type": fp.get("type") or "",
+            "text": (fp.get("text") or "")[:60],
+            "classes": [c for c in (fp.get("classes") or []) if is_stable_class(c)],
+            "nthOfType": 1,
+        })
+        return levels
+
+    def inspect_selector_tree(
+        self,
+        selector: str = "",
+        eid: Optional[str] = None,
+        tab_id: Optional[int] = None,
+        prompt: str = "",
+    ) -> Dict[str, Any]:
+        """Inspects a selector (or prompt/eid) on the live Chrome tab and returns DOM hierarchy + candidates."""
+        res = self.extension.inspect_selector_tree(selector=selector, eid=eid, tab_id=tab_id)
+        if res.get("success") and res.get("hierarchy"):
+            fp = res.get("fingerprint") or {}
+            opt = SelectorOptimizer.optimize({
+                **fp,
+                "selector": res.get("selector") or selector,
+                "candidates": res.get("candidates") or [],
+                "structuralHierarchy": res.get("hierarchy") or [],
+            })
+            best_sel = (opt.get("optimized") or {}).get("selector") or res.get("selector") or selector
+            return {
+                "success": True,
+                "selector": best_sel,
+                "optimized": opt.get("optimized"),
+                "candidates": opt.get("candidates") or [],
+                "hierarchy": res.get("hierarchy") or [],
+                "fingerprint": fp,
+                "matchCount": res.get("matchCount", 0),
+            }
+
+        # Fallback compatible with un-reloaded Chrome Extensions: use GET_FILTERED_SNAPSHOT + EXPAND_CONTEXT
+        snap_res = self.extension.get_filtered_snapshot(
+            query=prompt or selector, action_filter="", max_elements=20, tab_id=tab_id
+        )
+        if not snap_res.get("success") or not snap_res.get("snapshot"):
+            return {"success": False, "error": snap_res.get("error") or res.get("error") or "Chrome Extension did not respond."}
+
+        registry = ElementRegistry(snap_res["snapshot"])
+        chosen_eid = eid if (eid and eid in registry.entries) else None
+        if not chosen_eid and selector:
+            for k, entry in registry.entries.items():
+                if entry.get("bestSelector") == selector or any(c.get("selector") == selector for c in (entry.get("candidates") or [])):
+                    chosen_eid = k
+                    break
+        if not chosen_eid and prompt and registry.entries:
+            try:
+                dec = self.harness.resolve_selector(query=prompt, compact_registry=registry.to_llm_payload(20))
+                if dec.get("element_id") in registry.entries:
+                    chosen_eid = dec["element_id"]
+            except Exception:
+                pass
+        if not chosen_eid and registry.entries:
+            chosen_eid = next(iter(registry.entries.keys()))
+
+        if not chosen_eid:
+            return {"success": False, "error": "No matching visible interactive elements on active Chrome tab."}
+
+        exp = self.extension.expand_context([chosen_eid], include=["parent", "siblings", "candidates", "fingerprint"], tab_id=tab_id)
+        exp_item = (exp.get("expanded") or [{}])[0]
+        fp = exp_item.get("fingerprint") or registry.get(chosen_eid) or {}
+        cands = exp_item.get("candidates") or fp.get("candidates") or registry.get(chosen_eid, {}).get("candidates") or []
+        hierarchy = self._build_hierarchy_from_fingerprint(fp)
+        opt = SelectorOptimizer.optimize({**fp, "candidates": cands, "structuralHierarchy": hierarchy})
+        best_sel = (opt.get("optimized") or {}).get("selector") or selector or fp.get("selector") or ""
+        if best_sel:
+            try:
+                self.extension.send_command("TEST_SELECTOR", params={"selector": best_sel}, tab_id=tab_id, timeout_sec=4.0)
+            except Exception:
+                pass
+        return {
+            "success": bool(best_sel),
+            "eid": chosen_eid,
+            "selector": best_sel,
+            "optimized": opt.get("optimized"),
+            "candidates": opt.get("candidates") or cands,
+            "hierarchy": hierarchy,
+            "fingerprint": fp,
+            "matchCount": 1 if best_sel else 0,
+        }
+
+    def trial_optimize_selector(
+        self,
+        selector: str = "",
+        element_info: Optional[Dict[str, Any]] = None,
+        hierarchy: Optional[List[Dict[str, Any]]] = None,
+        tab_id: Optional[int] = None,
+        frame_id: Optional[int] = None,
+        prompt: str = "",
+        eid: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Runs multi-round trial-and-test optimization against the live Chrome tab:
+        - If selector & hierarchy are empty but prompt is provided, resolves target via E1..En first.
+        - If selector/eid is provided without hierarchy, pulls live hierarchy/fingerprint via Extension.
+        - Never falls back to 'body' on empty input.
+        """
+        clean_sel = (selector or "").strip()
+        clean_prompt = (prompt or "").strip()
+        info = dict(element_info or {})
+        hier = list(hierarchy or info.get("structuralHierarchy") or [])
+
+        if not clean_sel and not hier:
+            if not clean_prompt and not eid:
+                return {
+                    "success": False,
+                    "error": "Pick an element in Chrome, select an element from Scan Chrome Tab, or enter a prompt/selector first.",
+                    "optimized": None,
+                    "candidates": [],
+                    "trials": [],
+                    "hierarchy": [],
+                }
+            resolved = self._resolve_prompt(query=clean_prompt, tab_id=tab_id)
+            if not resolved.get("success"):
+                return {**resolved, "trials": resolved.get("trials") or [], "hierarchy": resolved.get("hierarchy") or []}
+            return {
+                "success": True,
+                "eid": resolved.get("eid"),
+                "optimized": {
+                    "selector": resolved.get("selector"),
+                    "strategy": resolved.get("strategy"),
+                    "score": resolved.get("score"),
+                    "count": 1 if resolved.get("validated") else 0,
+                    "unique": bool(resolved.get("validated")),
+                    "visible": True,
+                    "approved": bool(resolved.get("validated")),
+                },
+                "candidates": resolved.get("candidates") or [],
+                "trials": resolved.get("trials") or [],
+                "hierarchy": resolved.get("hierarchy") or [],
+                "fingerprint": resolved.get("entry") or {},
+                "rounds_run": max((t.get("round", 1) for t in (resolved.get("trials") or [])), default=1),
+                "improved_from_fragile": False,
+            }
+
+        if not hier and (clean_sel or eid):
+            inspected = self.inspect_selector_tree(selector=clean_sel, eid=eid, tab_id=tab_id, prompt=clean_prompt)
+            if inspected.get("success"):
+                hier = inspected.get("hierarchy") or []
+                fp = inspected.get("fingerprint") or {}
+                info = {**fp, **info}
+                if inspected.get("candidates"):
+                    info["candidates"] = inspected["candidates"]
+
+        trial_res = SelectorOptimizer.trial_and_refine_with_extension(
+            extension_client=self.extension,
+            element_info=info,
+            raw_selector=clean_sel,
+            hierarchy=hier,
+            tab_id=tab_id,
+            frame_id=frame_id,
+        )
+        best = trial_res.get("optimized") or {}
+        page_url = info.get("pageUrl") or info.get("url") or ""
+        if page_url and clean_sel and best.get("selector") and best.get("selector") != clean_sel:
+            try:
+                self.store.record_learned_locator(
+                    url=page_url,
+                    old_selector=clean_sel,
+                    new_selector=best["selector"],
+                    strategy=best.get("strategy", "trial_optimized"),
+                    method="trial_and_test",
+                    confidence=max(0.0, min(1.0, int(best.get("score", 50)) / 100.0)),
+                )
+            except Exception:
+                pass
+        return {**trial_res, "hierarchy": hier, "fingerprint": info}
 
     def get_snapshot(
         self,
@@ -103,36 +315,46 @@ class BrowserOptimizationService:
             # Deterministic fallback: top-ranked element from DOMFilter
             eid = next(iter(registry.entries.keys()))
 
-        # Base Agent chooses ONLY the semantic content (eid); Python owns selector selection & optimization
-        candidates = registry.resolve_candidate_selectors(eid, preferred_strategy=None)
-        entry = registry.get(eid) or {}
-        if entry:
+        # Base Agent chooses ONLY the semantic content (eid); Python owns selector selection & trial optimization
+        entry = dict(registry.get(eid) or {})
+        frame_id = entry.get("frameId")
+        hierarchy = entry.get("structuralHierarchy") or []
+        if not hierarchy or not entry.get("candidates"):
             try:
-                opt = SelectorOptimizer.optimize(dict(entry))
-                for cand in (opt.get("candidates") or []):
-                    sel = cand.get("selector")
-                    if sel and sel not in candidates:
-                        candidates.append(sel)
+                exp = self.extension.expand_context([eid], include=["parent", "siblings", "candidates", "fingerprint"], tab_id=tab_id, frame_id=frame_id)
+                exp_item = (exp.get("expanded") or [{}])[0]
+                fp = exp_item.get("fingerprint") or {}
+                if fp:
+                    entry = {**fp, **entry}
+                if exp_item.get("candidates"):
+                    entry["candidates"] = exp_item["candidates"]
+                hierarchy = hierarchy or self._build_hierarchy_from_fingerprint(entry)
             except Exception:
                 pass
-        frame_id = entry.get("frameId")
-        validation = self.extension.validate_candidates(
-            candidates, tab_id=tab_id, frame_id=frame_id
+        trial_res = SelectorOptimizer.trial_and_refine_with_extension(
+            extension_client=self.extension,
+            element_info=entry,
+            raw_selector=entry.get("bestSelector") or "",
+            hierarchy=hierarchy,
+            tab_id=tab_id,
+            frame_id=frame_id,
         )
-
-        winner = validation.get("winner") if validation.get("success") else None
-        chosen_selector = (winner or {}).get("selector") or (candidates[0] if candidates else "")
+        winner = trial_res.get("optimized") or {}
+        chosen_selector = winner.get("selector") or entry.get("bestSelector") or ""
+        candidates = [c.get("selector") for c in (trial_res.get("candidates") or []) if c.get("selector")]
 
         return {
             "success": bool(chosen_selector),
             "error": None if chosen_selector else "No selector candidates resolved for prompt.",
             "eid": eid,
             "selector": chosen_selector,
-            "strategy": (winner or {}).get("strategy") or entry.get("strategy", "optimized"),
-            "score": entry.get("score", 0),
-            "validated": bool(winner),
-            "candidates": entry.get("candidates", []),
+            "strategy": winner.get("strategy") or entry.get("strategy", "optimized"),
+            "score": winner.get("score") or entry.get("score", 0),
+            "validated": bool(winner.get("approved") or winner.get("unique")),
+            "candidates": trial_res.get("candidates") or entry.get("candidates", []),
             "candidate_selectors": candidates,
+            "trials": trial_res.get("trials") or [],
+            "hierarchy": hierarchy,
             "action": decision.get("action") or action_filter or "click",
             "reasoning": decision.get("reasoning", ""),
             "content_choice": entry.get("name") or entry.get("label") or entry.get("accessibleName") or query,
@@ -233,6 +455,23 @@ class BrowserOptimizationService:
         if not prompt and not explicit_selector and requested_action not in selectorless_actions:
             return {"success": False, "error": "prompt (or selector) is required for browser_automation node."}
 
+        # Auto-detect pure URL navigation intents like "go to amazon.com" or "open https://google.com"
+        if requested_action == "auto" and prompt:
+            nav_m = re.match(
+                r"^(?:go\s+to|navigate\s+to|open|visit)\s+(https?://\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/\?#]\S*)?)$",
+                prompt,
+                re.IGNORECASE,
+            )
+            if nav_m or (value and re.match(r"^(https?://|[a-z0-9-]+\.[a-z]{2,})", str(value).strip(), re.I) and not explicit_selector):
+                requested_action = "navigate"
+                if not value and nav_m:
+                    value = nav_m.group(1)
+
+        if requested_action == "navigate" and value:
+            v_str = str(value).strip()
+            if v_str and not re.match(r"^(?:https?://|about:|chrome:)", v_str, re.I):
+                value = f"https://{v_str}"
+
         if not explicit_selector and requested_action == "auto":
             return self._agentic_prompt_step(node_data, prompt)
 
@@ -252,12 +491,18 @@ class BrowserOptimizationService:
             chosen_selector = explicit_selector
             reasoning = f"Direct {requested_action} action."
         elif explicit_selector:
-            validation = self.extension.validate_candidates([explicit_selector], tab_id=tab_id)
+            raw_cands = node_data.get("candidates") or []
+            cand_selectors = [explicit_selector] + [
+                (c.get("selector") if isinstance(c, dict) else str(c))
+                for c in raw_cands
+            ]
+            cand_selectors = [s for i, s in enumerate(cand_selectors) if s and s not in cand_selectors[:i]]
+            validation = self.extension.validate_candidates(cand_selectors, tab_id=tab_id)
             winner = validation.get("winner") if validation.get("success") else None
             chosen_selector = (winner or {}).get("selector") or explicit_selector
-            candidates = [explicit_selector]
+            candidates = cand_selectors
             decision_action = requested_action if requested_action != "auto" else "click"
-            reasoning = "Explicit selector supplied by user."
+            reasoning = "Explicit selector validated with fallback candidates."
         else:
             resolved = self._resolve_prompt(
                 query=prompt,
@@ -287,10 +532,31 @@ class BrowserOptimizationService:
             "candidates": candidates,
             "value": value,
             "timeout": int(node_data.get("timeout") or 8000),
+            "pressKey": node_data.get("pressKey") or "",
             "frameId": frame_id,
             "localEid": local_eid,
         }
         exec_res = self.extension.execute_action(command, use_trusted_cdp=use_trusted, tab_id=tab_id)
+
+        healed = False
+        if not exec_res.get("success") and chosen_selector:
+            heal_res = self._attempt_self_heal(
+                goal=prompt or label,
+                action=dom_action,
+                value=value,
+                failed_selector=exec_res.get("usedSelector") or chosen_selector,
+                failed_eid=eid,
+                error=exec_res.get("error") or "action failed",
+                tab_id=tab_id,
+                use_trusted=use_trusted,
+                model=node_data.get("model"),
+                page_url=page_url or node_data.get("url") or "",
+            )
+            if heal_res:
+                exec_res = heal_res["exec_res"]
+                chosen_selector = heal_res.get("selector") or chosen_selector
+                eid = heal_res.get("eid") or eid
+                healed = True
 
         optimized_in_background = False
         if optimize_bg and entry:
@@ -311,6 +577,7 @@ class BrowserOptimizationService:
             "label": label,
             "reasoning": reasoning,
             "validated": True,
+            "healed": healed,
             "optimized_in_background": optimized_in_background,
             "executed": exec_res,
             "output": exec_res.get("text") or exec_res.get("output") or (
@@ -505,6 +772,29 @@ class BrowserOptimizationService:
                     if txt:
                         extracted_text = str(txt)
 
+            if not exec_res.get("success") and reg_entry:
+                failed_sel = exec_res.get("usedSelector") or resolved_selector
+                heal_res = self._attempt_self_heal(
+                    goal=prompt,
+                    action=action,
+                    value=value,
+                    failed_selector=failed_sel,
+                    failed_eid=eid,
+                    error=exec_res.get("error") or "action failed",
+                    tab_id=tab_id,
+                    use_trusted=use_trusted,
+                    model=model,
+                    page_url=registry.url or page_url or "",
+                )
+                if heal_res:
+                    exec_res = heal_res["exec_res"]
+                    resolved_selector = heal_res.get("selector") or resolved_selector
+                    eid = heal_res.get("eid") or eid
+                    entry["healed"] = True
+                    entry["heal_from"] = failed_sel
+                    entry["selector"] = resolved_selector
+                    reg_entry = heal_res.get("reg_entry") or reg_entry
+
             if finetune and reg_entry:
                 used_sel = exec_res.get("usedSelector") or resolved_selector
                 threading.Thread(
@@ -536,6 +826,8 @@ class BrowserOptimizationService:
                 "reasoning": (decision.get("reasoning") or "")[:400] or None,
                 "value": value or None,
                 "selector": entry.get("selector"),
+                "healed": entry.get("healed") or None,
+                "heal_from": entry.get("heal_from"),
                 "page_url": registry.url,
             })
 
@@ -551,6 +843,124 @@ class BrowserOptimizationService:
             "extracted_text": extracted_text,
             "page_url": page_url,
         }
+
+    def _attempt_self_heal(
+        self,
+        *,
+        goal: str,
+        action: str,
+        value: Any,
+        failed_selector: str,
+        failed_eid: Any,
+        error: str,
+        tab_id: Optional[int],
+        use_trusted: bool,
+        model: Optional[str],
+        page_url: str,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Self-healing: fresh snapshot -> Harness propose_heal picks a replacement
+        element -> deterministic selector resolution -> re-execute.
+        On success the old->new selector mapping is persisted to the site profile.
+        """
+        try:
+            snap = self.extension.get_filtered_snapshot(
+                query="", action_filter="", max_elements=25, tab_id=tab_id
+            )
+            if not snap.get("success") or not snap.get("snapshot"):
+                return None
+            reg = ElementRegistry(snap["snapshot"])
+            if not reg.entries:
+                return None
+
+            heal = self.harness.propose_heal(
+                failed_step={
+                    "action": action,
+                    "selector": failed_selector,
+                    "eid": failed_eid,
+                    "value": value,
+                    "goal": goal,
+                },
+                error=error or "action failed",
+                compact_registry=reg.to_llm_payload(max_elements=25),
+                model=model,
+            )
+            if not heal or heal.get("success") is False:
+                return None
+
+            new_eid = (
+                heal.get("element_id") or heal.get("elementId")
+                or heal.get("eid") or heal.get("replacement_eid")
+            )
+            new_sel = heal.get("selector") or heal.get("new_selector") or ""
+            cands: List[str] = []
+            frame_id = None
+            local_eid = None
+            new_entry: Dict[str, Any] = {}
+
+            if new_eid and new_eid in reg.entries:
+                new_entry = reg.get(new_eid) or {}
+                frame_id = new_entry.get("frameId")
+                local_eid = new_entry.get("localEid")
+                cands = reg.resolve_candidate_selectors(
+                    new_eid,
+                    preferred_strategy=heal.get("preferred_strategy") or heal.get("strategy"),
+                )
+                if new_sel and new_sel not in cands:
+                    cands = [new_sel] + cands
+                validation = (
+                    self.extension.validate_candidates(cands, tab_id=tab_id, frame_id=frame_id)
+                    if cands else {"success": False}
+                )
+                winner = validation.get("winner") if validation.get("success") else None
+                new_sel = (winner or {}).get("selector") or (cands[0] if cands else "") or new_sel
+
+            if not new_sel:
+                return None
+
+            heal_action = (heal.get("action") or action or "click").strip().lower()
+            dom_action = (
+                heal_action
+                if heal_action not in self._DOM_ACTION_MAP
+                else self._map_dom_action(heal_action)
+            )
+            exec_res = self.extension.execute_action(
+                {
+                    "action": dom_action,
+                    "selector": new_sel,
+                    "eid": new_eid,
+                    "candidates": cands or [new_sel],
+                    "value": value,
+                    "timeout": 8000,
+                    "frameId": frame_id,
+                    "localEid": local_eid,
+                },
+                use_trusted_cdp=use_trusted,
+                tab_id=tab_id,
+            )
+            if not exec_res.get("success"):
+                return None
+
+            try:
+                self.store.record_learned_locator(
+                    url=reg.url or page_url or "",
+                    old_selector=failed_selector or "",
+                    new_selector=new_sel,
+                    strategy=heal.get("strategy") or "self_heal",
+                    method="self_heal",
+                    confidence=0.9,
+                )
+            except Exception:
+                pass
+
+            return {
+                "exec_res": exec_res,
+                "selector": new_sel,
+                "eid": new_eid,
+                "reg_entry": new_entry,
+            }
+        except Exception:
+            return None
 
     def _agentic_prompt_step(self, node_data: Dict[str, Any], prompt: str) -> Dict[str, Any]:
         tab_id = node_data.get("tabId") or node_data.get("tab_id")
@@ -663,10 +1073,14 @@ class BrowserOptimizationService:
             step_payload = {
                 "prompt": step.get("prompt") or "",
                 "selector": step.get("selector") or "",
+                "candidates": step.get("candidates") or [],
                 "action": step.get("action") or "auto",
                 "value": step.get("value") if step.get("value") not in (None, "") else (
                     variables.get(str(step.get("inVar") or "").strip(), "") if step.get("inVar") else ""
                 ),
+                "timeout": step.get("timeout") or parent_data.get("timeout") or 8000,
+                "pressKey": step.get("pressKey") or "",
+                "useTrustedCdp": bool(step.get("useTrustedCdp") or parent_data.get("useTrustedCdp")),
                 "tabId": step.get("tabId") or parent_data.get("tabId"),
                 "sessionId": step.get("sessionId") or parent_data.get("sessionId") or "main",
                 "agentMode": parent_mode,

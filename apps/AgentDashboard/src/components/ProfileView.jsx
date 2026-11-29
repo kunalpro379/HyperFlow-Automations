@@ -12,6 +12,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
+import UserAvatar, { getUserDisplayName, getUserTeamName } from './UserAvatar';
 
 export default function ProfileView({
   user,
@@ -30,10 +31,8 @@ export default function ProfileView({
   const [activeProfile, setActiveProfile] = useState(
     () => localStorage.getItem('hyperflow_active_profile') || 'default'
   );
-  const [displayName, setDisplayName] = useState(
-    user?.displayName || user?.username || 'Hyperflow Developer'
-  );
-  const [teamName, setTeamName] = useState('My Team');
+  const [displayName, setDisplayName] = useState(() => getUserDisplayName(user));
+  const [teamName, setTeamName] = useState(() => getUserTeamName(user, isBypassed));
   const [savedNotice, setSavedNotice] = useState('');
 
   const bgPage = isDark ? '#0d0d10' : '#f8f9fa';
@@ -44,12 +43,6 @@ export default function ProfileView({
   const textMuted = isDark ? '#a1a1aa' : '#6b7280';
 
   const email = user?.email || user?.username || 'local@hyperflow.in';
-  const initials = (displayName || email)
-    .split(/\s+/)
-    .map(w => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   const profilesList = [
     {
@@ -88,6 +81,12 @@ export default function ProfileView({
   };
 
   const handleSaveIdentity = () => {
+    try {
+      localStorage.setItem(
+        'hyperflow_profile_prefs',
+        JSON.stringify({ displayName: displayName.trim(), teamName: teamName.trim() })
+      );
+    } catch (_) {}
     setSavedNotice('Profile preferences updated');
     setTimeout(() => setSavedNotice(''), 2200);
   };
@@ -219,22 +218,7 @@ export default function ProfileView({
           {/* Account Header */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div
-                style={{
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '50%',
-                  background: '#22c55e',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '17px',
-                  fontWeight: 700,
-                }}
-              >
-                {initials}
-              </div>
+              <UserAvatar user={{ ...user, displayName }} size={48} />
               <div>
                 <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>{displayName}</h1>
                 <div style={{ fontSize: '13px', color: textMuted, marginTop: '2px' }}>
@@ -463,28 +447,29 @@ export default function ProfileView({
             </button>
           </div>
 
-          <h2 style={{ fontSize: '15px', fontWeight: 600, margin: '22px 0 4px' }}>Usage</h2>
-          <div style={{ fontSize: '12.5px', color: textMuted, marginBottom: '10px' }}>Quota resets daily/weekly.</div>
+          <h2 style={{ fontSize: '15px', fontWeight: 600, margin: '22px 0 4px' }}>Workspace & Access Status</h2>
+          <div style={{ fontSize: '12.5px', color: textMuted, marginBottom: '10px' }}>Live account and execution license details.</div>
           <div style={cardStyle}>
             {[
-              { label: 'Daily quota usage', reset: 'Resets in 18h • 0% used', pct: 2 },
-              { label: 'Weekly quota usage', reset: 'Resets in 6d • 4% used', pct: 4 },
-              { label: 'Harness² adaptation runs', reset: 'Unlimited local mode • 12% used', pct: 12 },
-            ].map(row => (
-              <div key={row.label} style={{ marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px' }}>
-                  <span style={{ fontWeight: 500 }}>{row.label}</span>
-                  <span style={{ color: textMuted }}>{row.reset}</span>
-                </div>
-                <div style={{ height: '6px', borderRadius: '999px', background: isDark ? '#27272e' : '#e5e7eb', overflow: 'hidden' }}>
-                  <div style={{ width: `${row.pct}%`, height: '100%', background: '#2563eb', borderRadius: '999px' }} />
-                </div>
+              { label: 'Access mode', value: isBypassed ? 'Developer Unrestricted (Local)' : (license?.status || 'Authenticated') },
+              { label: 'Plan tier', value: license?.plan || (isBypassed ? 'Developer' : (license?.allowed ? '7-Day Trial' : 'Free')) },
+              { label: 'Active workspace profile', value: profilesList.find(p => p.id === activeProfile)?.name || 'Default Workspace' },
+            ].map((row, idx, arr) => (
+              <div
+                key={row.label}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: '12.5px',
+                  padding: '8px 0',
+                  borderBottom: idx === arr.length - 1 ? 'none' : `1px solid ${borderCol}`,
+                }}
+              >
+                <span style={{ color: textMuted }}>{row.label}</span>
+                <strong style={{ color: textMain }}>{row.value}</strong>
               </div>
             ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: `1px solid ${borderCol}`, fontSize: '13px' }}>
-              <span style={{ fontWeight: 500 }}>Extra usage balance</span>
-              <span style={{ fontWeight: 600 }}>$0.00</span>
-            </div>
           </div>
 
           {/* Connected Authentication */}

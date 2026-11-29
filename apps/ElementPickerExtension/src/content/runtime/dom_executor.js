@@ -37,8 +37,12 @@
       const before = HF.SPAObserver.captureObservation();
 
       if (action === 'navigate' && value) {
-        window.location.href = value;
-        return { success: true, action, value };
+        let navUrl = String(value).trim();
+        if (navUrl && !/^https?:\/\//i.test(navUrl) && !navUrl.startsWith('about:') && !navUrl.startsWith('chrome:')) {
+          navUrl = `https://${navUrl}`;
+        }
+        window.location.href = navUrl;
+        return { success: true, action, value: navUrl };
       }
 
       if (action === 'scroll') {
@@ -71,6 +75,15 @@
           else element.value = String(value ?? '');
           element.dispatchEvent(new Event('input', { bubbles: true }));
           element.dispatchEvent(new Event('change', { bubbles: true }));
+          if (command.pressKey) {
+            const k = String(command.pressKey);
+            element.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true }));
+            element.dispatchEvent(new KeyboardEvent('keypress', { key: k, code: k, bubbles: true }));
+            element.dispatchEvent(new KeyboardEvent('keyup', { key: k, code: k, bubbles: true }));
+            if (k === 'Enter' && element.form) {
+              element.form.requestSubmit ? element.form.requestSubmit() : element.form.submit();
+            }
+          }
           break;
         }
         case 'select': {

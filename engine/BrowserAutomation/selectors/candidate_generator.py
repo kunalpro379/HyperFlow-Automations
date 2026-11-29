@@ -2,7 +2,13 @@
 import re
 from dataclasses import dataclass, asdict
 from typing import List, Dict, Any
-from .rules import TEST_ATTRS, STRATEGY_SCORES, is_stable_id, is_stable_class
+from .rules import (
+    TEST_ATTRS,
+    STRATEGY_SCORES,
+    is_stable_id,
+    is_stable_class,
+    score_stability_adjustment,
+)
 
 
 @dataclass
@@ -13,6 +19,7 @@ class SelectorCandidate:
     is_unique: bool = False
     match_count: int = 1
     explanation: str = ""
+    fragile: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -156,21 +163,136 @@ class CandidateGenerator:
 
         css_path = element_info.get("css_path") or element_info.get("selector") or ""
         if css_path:
+            pen, frag, reason = score_stability_adjustment(css_path)
             candidates.append(SelectorCandidate(
                 strategy="css",
                 selector=css_path,
-                score=STRATEGY_SCORES["css"],
-                explanation="CSS path fallback.",
+                score=max(5, STRATEGY_SCORES["css"] - pen),
+                explanation=f"CSS path fallback{' (' + reason + ')' if reason else ''}.",
+                fragile=frag,
             ))
 
-        # Deduplicate preserving highest score
+        # 9. Landmark-anchored candidates from structuralHierarchy if available
+        hierarchy = (
+            element_info.get("structuralHierarchy")
+            or (element_info.get("domContext") or {}).get("structuralHierarchy")
+            or []
+        )
+        if hierarchy:
+            candidates.extend(CandidateGenerator.generate_from_hierarchy(hierarchy, element_info))
+
+        # Apply stability adjustments uniformly & deduplicate preserving highest score
+        adjusted: List[SelectorCandidate] = []
+        for c in candidates:
+            pen, frag, _ = score_stability_adjustment(c.selector)
+            c.fragile = c.fragile or frag
+            c.score = max(1, int(c.score) - pen)
+            adjusted.append(c)
+
         seen = set()
         unique: List[SelectorCandidate] = []
-        for c in sorted(candidates, key=lambda item: item.score, reverse=True):
+        for c in sorted(adjusted, key=lambda item: (not item.fragile, item.score), reverse=True):
             if c.selector not in seen:
                 seen.add(c.selector)
                 unique.append(c)
         return unique
+
+    @staticmethod
+    def generate_from_hierarchy(
+        hierarchy: List[Dict[str, Any]],
+        element_info: Dict[str, Any] | None = None,
+    ) -> List[SelectorCandidate]:
+        """
+        Generates landmark-anchored & multi-attribute semantic candidates from
+        a structural hierarchy array (avoiding brittle positional div chains).
+        """
+        if not hierarchy:
+            return []
+
+        target = hierarchy[-1]
+        tag = (target.get("tag") or "*").lower()
+        t_parts: List[tuple[str, str, int, str]] = []
+
+        tid = target.get("testId") or ""
+        if tid:
+            clean = tid.replace('"', '\\"')
+            t_parts.append(("test_id", f'[data-testid="{clean}"]', 98, "Target data-testid"))
+        if target.get("id") and target.get("idStable", is_stable_id(target.get("id", ""))):
+            t_parts.append(("id", f'#{target["id"]}', 90, "Stable target ID"))
+        if target.get("ariaLabel"):
+            clean = target["ariaLabel"].replace('"', '\\"')
+            t_parts.append(("aria", f'{tag}[aria-label="{clean}"]', 89, "Tag + aria-label"))
+        if target.get("placeholder"):
+            clean = target["placeholder"].replace('"', '\\"')
+            t_parts.append(("placeholder", f'{tag}[placeholder="{clean}"]', 87, "Tag + placeholder"))
+        if target.get("name") and is_stable_id(target.get("name", "")):
+            clean = target["name"].replace('"', '\\"')
+            t_parts.append(("name", f'{tag}[name="{clean}"]', 85, "Tag + name"))
+        if target.get("title"):
+            clean = target["title"].replace('"', '\\"')
+            t_parts.append(("title", f'{tag}[title="{clean}"]', 83, "Tag + title"))
+        if target.get("role") and target.get("text") and len(target["text"]) <= 40:
+            clean_txt = target["text"].replace('"', '\\"')
+            t_parts.append(("role_text", f'[role="{target["role"]}"]:has-text("{clean_txt}")', 86, "Role + text"))
+        if target.get("text") and len(target["text"]) <= 40 and "\n" not in target["text"]:
+            clean_txt = target["text"].replace('"', '\\"')
+            t_parts.append(("text", f'{tag}:has-text("{clean_txt}")', 82, "Tag + text"))
+        if target.get("href") and tag == "a" and not str(target["href"]).startswith("#"):
+            clean_h = str(target["href"]).replace('"', '\\"')
+            t_parts.append(("href", f'a[href="{clean_h}"]', 80, "Link href"))
+        t_classes = [c for c in (target.get("classes") or []) if is_stable_class(c)]
+        if t_classes and tag != "*":
+            t_parts.append(("class", f'{tag}.{".".join(t_classes[:2])}', 73, "Target stable classes"))
+
+        # Multi-attribute conjunction on target itself
+        attrs_combo = []
+        if target.get("type") and tag == "input":
+            attrs_combo.append(f'[type="{target["type"]}"]')
+        if target.get("name") and is_stable_id(target.get("name", "")):
+            attrs_combo.append(f'[name="{target["name"]}"]')
+        if target.get("placeholder"):
+            attrs_combo.append(f'[placeholder="{target["placeholder"].replace(chr(34), chr(92) + chr(34))}"]')
+        if target.get("ariaLabel"):
+            attrs_combo.append(f'[aria-label="{target["ariaLabel"].replace(chr(34), chr(92) + chr(34))}"]')
+        if len(attrs_combo) >= 2:
+            t_parts.append(("multi_attr", f"{tag}{''.join(attrs_combo[:3])}", 91, "Multi-attribute conjunction"))
+
+        out: List[SelectorCandidate] = []
+        for strat, sel, sc, exp in t_parts:
+            out.append(SelectorCandidate(strategy=strat, selector=sel, score=sc, explanation=exp))
+
+        # Pair stable ancestors (landmarks / IDs / testids / roles / semantic classes) with target selectors
+        ancestors = list(reversed(hierarchy[:-1]))
+        target_suffixes = [sel for _, sel, _, _ in t_parts[:5]] or ([f'{tag}[type="{target["type"]}"]'] if target.get("type") else [tag])
+        for anc in ancestors:
+            anc_anchors = []
+            if anc.get("testId"):
+                anc_anchors.append((f'[data-testid="{anc["testId"].replace(chr(34), chr(92) + chr(34))}"]', 8))
+            if anc.get("id") and anc.get("idStable", is_stable_id(anc.get("id", ""))):
+                anc_anchors.append((f'#{anc["id"]}', 8))
+            if anc.get("ariaLabel"):
+                anc_anchors.append((f'{anc.get("tag", "*").lower()}[aria-label="{anc["ariaLabel"].replace(chr(34), chr(92) + chr(34))}"]', 6))
+            anc_tag = (anc.get("tag") or "").lower()
+            anc_role = anc.get("role") or ""
+            if anc_tag in ("nav", "header", "main", "form", "footer", "aside", "dialog"):
+                anc_anchors.append((anc_tag, 4))
+            elif anc_role in ("navigation", "banner", "search", "dialog", "toolbar", "main", "form"):
+                anc_anchors.append((f'[role="{anc_role}"]', 5))
+            anc_cls = [c for c in (anc.get("classes") or []) if is_stable_class(c)]
+            if anc_cls and anc_tag:
+                anc_anchors.append((f'{anc_tag}.{anc_cls[0]}', 3))
+
+            for anchor, bonus in anc_anchors[:2]:
+                for suf in target_suffixes[:3]:
+                    if anchor in suf:
+                        continue
+                    out.append(SelectorCandidate(
+                        strategy="landmark_scoped",
+                        selector=f"{anchor} {suf}",
+                        score=min(94, 78 + bonus),
+                        explanation=f"Landmark '{anchor}' + semantic target '{suf}'.",
+                    ))
+        return out
 
     @staticmethod
     def derive_semantic_candidates(raw_selector: str) -> List[str]:

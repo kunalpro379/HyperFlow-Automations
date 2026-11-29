@@ -5,11 +5,13 @@ import {
   MousePointer, Type, Camera, Timer, ChevronDown, Code, Send,
   Search, CheckCircle, Loader, AlertCircle, Info, Eye, EyeOff,
   Copy, Crosshair, Upload, Hash, Cookie, Wifi, Move, Maximize,
-  ArrowLeft, ArrowRight, RefreshCw, Target, CheckSquare, List,
+  ArrowLeft, ArrowRight, RefreshCw, Target, CheckSquare, List, Sliders,
   Trash2, Maximize2, Minimize2, Terminal, Layers, Box, PenTool, Bot, Database,
   MemoryStick, Scissors, Zap, Server, GitBranch, Play, Clock, Network, UserCheck, Award, X, XCircle
 } from 'lucide-react';
 import HarnessMiniChat from './HarnessMiniChat';
+import SelectorEditorModal from './SelectorEditorModal';
+import { BrowserStepCard } from './chat';
 
 // ── Base styles ───────────────────────────────────────────────────────────────
 
@@ -470,20 +472,34 @@ function F({ label, icon: Icon, children }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Responsive Browser Panel Sizing Helpers ───────────────────────────────────
+
+const getExpandedBrowserWidth = () => {
+  if (typeof window === 'undefined') return 1020;
+  const reserve = window.innerWidth < 960 ? 72 : (window.innerWidth < 1280 ? 220 : 380);
+  return Math.max(360, Math.min(1400, window.innerWidth - reserve));
+};
+
+const getCompactBrowserWidth = () => {
+  if (typeof window === 'undefined') return 720;
+  return Math.max(340, Math.min(720, window.innerWidth - 120));
+};
+
 // ── Browser Agent live feed + single unified prompt console ───────────────────
 
-function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, setAgentSteps, onDeleteNode, onClose }) {
+function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, width, setAgentSteps, onDeleteNode, onClose }) {
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState('');
   const [mode, setMode] = useState(d.agentMode || 'live');
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const chatRef = useRef(null);
+  const isStacked = (width || 1000) < 640;
 
   const toggleExpand = () => {
     const next = !expanded;
     setExpanded(next);
     if (setRightWidth) {
-      setRightWidth(next ? Math.min(1400, Math.max(920, window.innerWidth - 400)) : 880);
+      setRightWidth(next ? getExpandedBrowserWidth() : getCompactBrowserWidth());
     }
   };
 
@@ -578,6 +594,149 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
     outline: 'none', color: '#09090b', background: '#fafafa'
   };
 
+  // ── Finetuned Action Space (committed chat steps → node.data.actions) ──
+  // These run deterministically via execute_action_sequence → execute_prompt_step
+  // (selector-pinned = no AI; _attempt_self_heal only fires when a step FAILS).
+  const committedActions = Array.isArray(d.actions) ? d.actions : [];
+  const [finetuneStates, setFinetuneStates] = useState({});
+  const [finetuneBusy, setFinetuneBusy] = useState(null); // idx | 'all' | null
+
+  const actionToStep = (a, i) => ({
+    id: a.id || `fa_${i}`,
+    action: a.action || 'click',
+    target: a.selector || a.eid || '',
+    eid: a.eid || '',
+    selector: a.selector || '',
+    value: a.value || '',
+    timeout: a.timeout || 8000,
+    label: a.prompt || '',
+    ok: true,
+    step: i + 1,
+    source: 'action_space',
+  });
+
+  const saveFinetunedAction = (idx, ns) => {
+    if (!setNodes) return;
+    const isEid = /^E\d+$/i.test(String(ns.target || '').trim());
+    setNodes(nds => nds.map(n => n.id === node.id ? {
+      ...n,
+      data: {
+        ...n.data,
+        actions: (Array.isArray(n.data.actions) ? n.data.actions : []).map((a, i) => (i === idx ? {
+          ...a,
+          action: ns.action || a.action,
+          prompt: ns.label || a.prompt,
+          selector: isEid ? (a.selector || '') : (ns.target || ''),
+          eid: isEid ? String(ns.target).trim().toUpperCase() : (a.eid || ''),
+          value: ns.value ?? a.value,
+          timeout: Number(ns.timeout) || a.timeout || 8000,
+        } : a)),
+      }
+    } : n));
+  };
+
+  const removeFinetunedAction = (idx) => {
+    if (!setNodes) return;
+    setNodes(nds => nds.map(n => n.id === node.id ? {
+      ...n,
+      data: { ...n.data, actions: (Array.isArray(n.data.actions) ? n.data.actions : []).filter((_, i) => i !== idx) }
+    } : n));
+    setFinetuneStates(prev => {
+      const next = { ...prev };
+      delete next[idx];
+      return next;
+    });
+  };
+
+  const runFinetuned = async (idx) => {
+    const item = committedActions[idx];
+    if (!item || finetuneBusy !== null) return;
+    setFinetuneBusy(idx);
+    try {
+      const tid = parseInt(item.tabId || d.tabId, 10);
+      const res = await fetch('http://localhost:8000/action/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: node.id,
+          type: 'browser_agent',
+          label: item.prompt || item.action,
+          action: item.action || 'click',
+          prompt: item.prompt || '',
+          selector: item.selector || '',
+          candidates: item.candidates || [],
+          eid: item.eid || '',
+          value: item.value || '',
+          timeout: item.timeout || 8000,
+          pressKey: item.pressKey || '',
+          useTrustedCdp: Boolean(item.useTrustedCdp),
+          sessionId: d.sessionId || 'main',
+          agentMode: mode,
+          optimizeInBackground: mode === 'finetune' ? 'true' : 'false',
+          ...(Number.isFinite(tid) ? { tabId: tid } : {})
+        })
+      });
+      const out = await res.json();
+      setFinetuneStates(prev => ({
+        ...prev,
+        [idx]: {
+          ok: Boolean(out.success),
+          output: String(out.output ?? '').slice(0, 300),
+          error: String(out.error || '').slice(0, 300),
+          healed: Boolean(out.healed),
+        }
+      }));
+    } catch {
+      setFinetuneStates(prev => ({ ...prev, [idx]: { ok: false, error: 'Engine :8000 unreachable.' } }));
+    } finally {
+      setFinetuneBusy(null);
+    }
+  };
+
+  const runAllFinetuned = async () => {
+    if (!committedActions.length || finetuneBusy !== null) return;
+    setFinetuneBusy('all');
+    try {
+      const res = await fetch('http://localhost:8000/action/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: node.id,
+          type: 'browser_agent',
+          label: d.label || 'Browser Agent',
+          actions: committedActions,
+          sessionId: d.sessionId || 'main',
+          tabId: d.tabId ? parseInt(d.tabId, 10) : undefined,
+          agentMode: mode,
+          optimizeInBackground: mode === 'finetune' ? 'true' : 'false'
+        })
+      });
+      const out = await res.json();
+      const rawSteps = Array.isArray(out.steps)
+        ? out.steps
+        : (Array.isArray(out.output?.steps) ? out.output.steps : null);
+      if (rawSteps) {
+        const nextStates = {};
+        rawSteps.forEach((st, i) => {
+          nextStates[i] = {
+            ok: Boolean(st?.success),
+            output: String(st?.output ?? '').slice(0, 300),
+            error: String(st?.error ?? '').slice(0, 300),
+            healed: Boolean(st?.healed),
+          };
+        });
+        setFinetuneStates(nextStates);
+      }
+      if (out.error) {
+        setFinetuneStates(prev => ({ ...prev, __seq: { ok: false, error: String(out.error).slice(0, 300) } }));
+      }
+    } catch {
+      setFinetuneStates({ __seq: { ok: false, error: 'Engine :8000 unreachable.' } });
+    } finally {
+      setFinetuneBusy(null);
+    }
+  };
+
   return (
     <div style={{
       background: '#ffffff',
@@ -586,7 +745,7 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
       borderRadius: 0
     }}>
       <div style={{
-        display: 'flex', alignItems: 'center', gap: '8px',
+        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px',
         padding: '10px 14px', borderBottom: '1px solid #e4e4e7',
         background: '#ffffff', flexShrink: 0
       }}>
@@ -596,9 +755,9 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
         }}>
           <Bot size={14} color="#ffffff" />
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 160 }}>
           <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#09090b', letterSpacing: '-0.01em' }}>Browser Agent</div>
-          <div style={{ fontSize: '10px', color: '#71717a' }}>
+          <div style={{ fontSize: '10px', color: '#71717a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {mode === 'finetune'
               ? 'Finetune · Reference Tree AI + Python Background Selector Optimizer'
               : 'Live · Reference Tree LLM Execution'}
@@ -615,8 +774,8 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
             color: '#09090b', cursor: 'pointer'
           }}
         >
-          {expanded ? <ArrowLeft size={11} /> : <Maximize2 size={11} />}
-          {expanded ? 'Back' : 'Expand'}
+          {expanded ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+          {expanded ? 'Collapse' : 'Expand'}
         </button>
         <button
           type="button"
@@ -692,8 +851,17 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.15fr) minmax(0,1fr)', flex: 1, minHeight: 0 }}>
-        <div style={{ borderRight: '1px solid #e4e4e7', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa' }}>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: isStacked ? '1fr' : 'minmax(0,1.15fr) minmax(0,1fr)',
+        gridTemplateRows: isStacked ? 'minmax(240px, 1fr) minmax(220px, 1fr)' : 'minmax(0, 1fr)',
+        flex: 1, minHeight: 0
+      }}>
+        <div style={{
+          borderRight: isStacked ? 'none' : '1px solid #e4e4e7',
+          borderBottom: isStacked ? '1px solid #e4e4e7' : 'none',
+          display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa'
+        }}>
           <HarnessMiniChat
             ref={chatRef}
             nodeId={node.id}
@@ -701,6 +869,7 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
             mode={mode}
             running={running}
             onRunGoal={runAgentGoal}
+            contextActions={committedActions}
           />
         </div>
 
@@ -709,15 +878,78 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
             padding: '7px 14px', fontSize: '9.5px', fontWeight: 700,
             letterSpacing: '0.08em', color: '#71717a',
             borderBottom: '1px solid #e4e4e7',
-            display: 'flex', justifyContent: 'space-between', flexShrink: 0
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0
           }}>
             <span>ACTIONS</span>
-            <span style={{ color: '#09090b' }}>{actionSteps.length}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {committedActions.length > 0 && (
+                <button
+                  onClick={runAllFinetuned}
+                  disabled={finetuneBusy !== null}
+                  title="Run all finetuned actions deterministically (no AI — heals only on failure)"
+                  style={{
+                    fontSize: '9px', fontWeight: 700, letterSpacing: '0.04em',
+                    border: '1px solid #09090b', background: '#09090b', color: '#ffffff',
+                    padding: '3px 8px', cursor: finetuneBusy !== null ? 'wait' : 'pointer', borderRadius: 0,
+                  }}
+                >
+                  {finetuneBusy === 'all' ? 'RUNNING…' : `RUN ${committedActions.length}`}
+                </button>
+              )}
+              <span style={{ color: '#09090b' }}>{actionSteps.length}</span>
+            </span>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', minHeight: 0 }}>
-            {actionSteps.length === 0 && (
+            {committedActions.length > 0 && (
+              <div style={{ marginBottom: '12px' }}>
+                <div style={{
+                  fontSize: '9px', fontWeight: 700, letterSpacing: '0.08em', color: '#71717a',
+                  marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                }}>
+                  <span>FINETUNED · ACTION SPACE</span>
+                  <span style={{ color: '#a1a1aa', fontWeight: 500 }}>no AI · heal on fail</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  {committedActions.map((a, i) => {
+                    const st = finetuneStates[i];
+                    const stepCard = { ...actionToStep(a, i), ...(st ? { ok: st.ok, error: st.error } : {}) };
+                    return (
+                      <div key={a.id || i}>
+                        <BrowserStepCard
+                          step={stepCard}
+                          index={i + 1}
+                          isDark={false}
+                          busy={finetuneBusy === i}
+                          onSave={(ns) => saveFinetunedAction(i, ns)}
+                          onRun={() => runFinetuned(i)}
+                        />
+                        {st && (st.output || st.healed) && (
+                          <div style={{ fontSize: '9.5px', color: '#71717a', marginTop: '3px', paddingLeft: '4px' }}>
+                            {st.healed && <span style={{ fontWeight: 700, color: '#09090b' }}>HEALED · </span>}
+                            {st.output || ''}
+                          </div>
+                        )}
+                        <button
+                          onClick={() => removeFinetunedAction(i)}
+                          title="Remove from Action Space"
+                          style={{
+                            marginTop: '3px', fontSize: '9px', fontWeight: 600, color: '#a1a1aa',
+                            background: 'transparent', border: 'none', cursor: 'pointer', padding: '0 4px',
+                          }}
+                        >✕ remove</button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {finetuneStates.__seq?.error && (
+                  <div style={{ fontSize: '9.5px', color: '#dc2626', marginTop: '6px' }}>{finetuneStates.__seq.error}</div>
+                )}
+                <div style={{ borderTop: '1px solid #e4e4e7', margin: '10px 0' }} />
+              </div>
+            )}
+            {actionSteps.length === 0 && committedActions.length === 0 && (
               <div style={{ color: '#a1a1aa', fontSize: '11px', textAlign: 'center', paddingTop: '46px' }}>
-                No actions recorded yet
+                No actions recorded yet — use → Actions in chat or Record
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
@@ -743,6 +975,11 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
                       <span style={{ fontSize: '10px', fontWeight: 700, color: '#a1a1aa', width: 18 }}>#{s.step}</span>
                       <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#09090b', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {ACTION_LABEL[s.action] || s.action}
+                        {s.healed && (
+                          <span style={{ marginLeft: '6px', fontSize: '8.5px', fontWeight: 800, letterSpacing: '0.05em', color: '#fff', background: '#09090b', padding: '1px 5px', verticalAlign: 'middle' }}>
+                            HEALED
+                          </span>
+                        )}
                       </span>
                       {s.eid && (
                         <code style={{ fontSize: '9.5px', background: '#fafafa', border: '1px solid #e4e4e7', borderRadius: 0, padding: '1px 6px', color: '#09090b', flexShrink: 0 }}>
@@ -789,16 +1026,29 @@ function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, set
 // ─────────────────────────────────────────────────────────────────────────────
 // ── Browser Automation 2-Sidebar Connected Studio (Action Builder | Action Space) ──
 
+const VALID_BROWSER_ACTIONS = new Set([
+  'auto', 'navigate', 'go_back', 'go_forward', 'reload',
+  'click', 'double_click', 'right_click', 'hover',
+  'fill', 'clear_fill', 'select', 'check', 'uncheck',
+  'extract_text', 'wait_visible', 'scroll', 'screenshot'
+]);
+
+const normalizeActionType = (act) => {
+  const clean = String(act || '').trim();
+  return VALID_BROWSER_ACTIONS.has(clean) ? clean : 'auto';
+};
+
 function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onDeleteNode, onClose }) {
   const [mode, setMode] = useState(d.agentMode || 'finetune');
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [rightTab, setRightTab] = useState('actions'); // 'actions' | 'code'
   const [editingIdx, setEditingIdx] = useState(null);
+  const isStacked = (width || 1000) < 680;
 
   const actionsList = Array.isArray(d.actions) ? d.actions : [];
 
   const [draft, setDraft] = useState({
-    action: d.action && d.action !== 'auto' ? d.action : 'click',
+    action: normalizeActionType(d.action),
     prompt: d.prompt || '',
     selector: d.selector || '',
     value: d.value || '',
@@ -807,7 +1057,13 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     outVar: `step_${actionsList.length + 1}_result`,
     candidates: d.candidates || [],
     selectorStrategy: d.selectorStrategy || '',
-    eid: ''
+    hierarchy: d.hierarchy || [],
+    fingerprint: d.fingerprint || null,
+    eid: '',
+    timeout: d.timeout || 8000,
+    pressKey: d.pressKey || '',
+    useTrustedCdp: Boolean(d.useTrustedCdp),
+    autoHeal: d.autoHeal !== false
   });
 
   const [busyAi, setBusyAi] = useState(false);
@@ -817,17 +1073,29 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
   const [statusMsg, setStatusMsg] = useState('');
   const [optPreview, setOptPreview] = useState(d.optimizedPreview || null);
   const [stepStates, setStepStates] = useState({});
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [selectorModal, setSelectorModal] = useState({
+    isOpen: false,
+    targetIdx: null,
+    selector: '',
+    hierarchy: [],
+    candidates: [],
+    fingerprint: null
+  });
 
   useEffect(() => {
     const onPicked = (ev) => {
       const detail = ev?.detail;
       if (!detail || (detail.nodeId && detail.nodeId !== node.id)) return;
+      const hier = detail.fingerprint?.domContext?.structuralHierarchy || detail.metadata?.domContext?.structuralHierarchy || [];
       setDraft(prev => ({
         ...prev,
         selector: detail.selector || prev.selector,
         prompt: prev.prompt || detail.label || '',
         candidates: detail.candidates || [],
-        selectorStrategy: detail.optimized?.strategy || ''
+        selectorStrategy: detail.optimized?.strategy || '',
+        hierarchy: hier,
+        fingerprint: detail.fingerprint || detail.metadata || null
       }));
       setStatusMsg(`Picked "${detail.label || detail.selector}" from Chrome Extension`);
     };
@@ -839,7 +1107,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     const next = !expanded;
     setExpanded(next);
     if (setRightWidth) {
-      setRightWidth(next ? Math.min(1400, Math.max(920, window.innerWidth - 400)) : 880);
+      setRightWidth(next ? getExpandedBrowserWidth() : getCompactBrowserWidth());
     }
   };
 
@@ -906,7 +1174,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     }
     const item = {
       id: editingIdx !== null ? (actionsList[editingIdx]?.id || `act_${Date.now()}`) : `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      action: draft.action || 'click',
+      action: normalizeActionType(draft.action),
       prompt: (draft.prompt || '').trim(),
       selector: (draft.selector || '').trim(),
       value: draft.value || '',
@@ -915,7 +1183,13 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
       outVar: (draft.outVar || '').trim() || `step_${editingIdx !== null ? editingIdx + 1 : actionsList.length + 1}_result`,
       candidates: draft.candidates || [],
       selectorStrategy: draft.selectorStrategy || '',
-      eid: draft.eid || ''
+      hierarchy: draft.hierarchy || [],
+      fingerprint: draft.fingerprint || null,
+      eid: draft.eid || '',
+      timeout: Number(draft.timeout) || 8000,
+      pressKey: draft.pressKey || '',
+      useTrustedCdp: Boolean(draft.useTrustedCdp),
+      autoHeal: draft.autoHeal !== false
     };
     let nextActions;
     if (editingIdx !== null && actionsList[editingIdx]) {
@@ -936,7 +1210,10 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
       outVar: `step_${nextActions.length + 1}_result`,
       candidates: [],
       selectorStrategy: '',
-      eid: ''
+      hierarchy: [],
+      fingerprint: null,
+      eid: '',
+      pressKey: ''
     }));
     setOptPreview(null);
   };
@@ -946,7 +1223,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     if (!item) return;
     setEditingIdx(idx);
     setDraft({
-      action: item.action || 'click',
+      action: normalizeActionType(item.action),
       prompt: item.prompt || '',
       selector: item.selector || '',
       value: item.value || '',
@@ -955,7 +1232,13 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
       outVar: item.outVar || `step_${idx + 1}_result`,
       candidates: item.candidates || [],
       selectorStrategy: item.selectorStrategy || '',
-      eid: item.eid || ''
+      hierarchy: item.hierarchy || [],
+      fingerprint: item.fingerprint || null,
+      eid: item.eid || '',
+      timeout: item.timeout || 8000,
+      pressKey: item.pressKey || '',
+      useTrustedCdp: Boolean(item.useTrustedCdp),
+      autoHeal: item.autoHeal !== false
     });
   };
 
@@ -1026,7 +1309,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
           return;
         }
         let finalData = null;
-        for (let i = 0; i < 30; i += 1) {
+        for (let i = 0; i < 90; i += 1) {
           await new Promise(r => setTimeout(r, 450));
           const poll = await fetch(`http://localhost:3000/api/browser/automation/status/${encodeURIComponent(job.job_id)}`);
           const pData = await poll.json();
@@ -1042,6 +1325,8 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
             selector: finalData.selector,
             candidates: finalData.candidates || [],
             selectorStrategy: finalData.strategy || 'python-optimized',
+            hierarchy: finalData.hierarchy || [],
+            fingerprint: finalData.entry || null,
             eid: finalData.eid || ''
           }));
           setStatusMsg(`Resolved ${finalData.eid || 'element'} -> ${finalData.strategy || 'python'} (${finalData.score || 90})`);
@@ -1066,6 +1351,8 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
             selector: out.selector,
             candidates: out.candidates || [],
             selectorStrategy: out.strategy || 'live-ref',
+            hierarchy: out.hierarchy || [],
+            fingerprint: out.entry || null,
             eid: out.eid || ''
           }));
           setStatusMsg(`Live Ref ${out.eid || 'E1'} resolved (${out.validated ? 'verified' : 'unverified'})`);
@@ -1080,6 +1367,28 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     }
   };
 
+  const formatSafeText = (val, fallback = '') => {
+    if (val === null || val === undefined || val === '') return fallback;
+    if (typeof val === 'string') return val;
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+    if (typeof val === 'object') {
+      if (typeof val.message === 'string') return val.message;
+      if (typeof val.error === 'string') return val.error;
+      if (typeof val.detail === 'string') return val.detail;
+      if (typeof val.output === 'string') return val.output;
+      if (Array.isArray(val.steps)) {
+        const okCount = val.steps.filter(s => s?.success).length;
+        return `Completed ${okCount}/${val.steps.length} step(s).`;
+      }
+      try {
+        return JSON.stringify(val);
+      } catch {
+        return fallback || String(val);
+      }
+    }
+    return String(val);
+  };
+
   const runSingleAction = async (item, idx) => {
     setRunningIdx(idx);
     try {
@@ -1091,10 +1400,14 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
           id: node.id,
           type: 'browser_automation',
           label: item.prompt || item.action,
-          action: item.action || 'auto',
+          action: normalizeActionType(item.action),
           prompt: item.prompt || '',
           selector: item.selector || '',
+          candidates: item.candidates || [],
           value: item.value || '',
+          timeout: item.timeout || 8000,
+          pressKey: item.pressKey || '',
+          useTrustedCdp: Boolean(item.useTrustedCdp),
           sessionId: d.sessionId || 'main',
           agentMode: mode,
           optimizeInBackground: mode === 'finetune' ? 'true' : 'false',
@@ -1102,16 +1415,18 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
         })
       });
       const out = await res.json();
+      const outMsg = formatSafeText(out.output, out.success ? 'Done' : '');
+      const errMsg = formatSafeText(out.error || out.detail, '');
       setStepStates(prev => ({
         ...prev,
         [idx]: {
           ok: Boolean(out.success),
-          output: out.output || (out.success ? 'Done' : ''),
-          error: out.error || '',
-          selector: out.selector || item.selector
+          output: outMsg,
+          error: errMsg,
+          selector: typeof out.selector === 'string' ? out.selector : item.selector
         }
       }));
-      if (out.selector && !item.selector) {
+      if (typeof out.selector === 'string' && out.selector && !item.selector) {
         saveDraftToNode(actionsList.map((a, i) => (i === idx ? { ...a, selector: out.selector } : a)));
       }
     } catch {
@@ -1124,7 +1439,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
   const runAllActions = async () => {
     if (busyRunAll) return;
     if (!actionsList.length) {
-      if (!(draft.prompt || '').trim() && !(draft.selector || '').trim()) return;
+      if (!(draft.prompt || '').trim() && !(draft.selector || '').trim() && !(draft.value || '').trim()) return;
       await runSingleAction(draft, 0);
       return;
     }
@@ -1146,14 +1461,27 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
         })
       });
       const out = await res.json();
-      if (Array.isArray(out.steps)) {
+      const rawSteps = Array.isArray(out.steps)
+        ? out.steps
+        : (Array.isArray(out.output?.steps) ? out.output.steps : null);
+      if (rawSteps) {
         const nextStates = {};
-        out.steps.forEach((st, i) => {
-          nextStates[i] = { ok: Boolean(st.success), output: st.output || '', error: st.error || '', selector: st.selector || '' };
+        rawSteps.forEach((st, i) => {
+          nextStates[i] = {
+            ok: Boolean(st?.success),
+            output: formatSafeText(st?.output, ''),
+            error: formatSafeText(st?.error, ''),
+            selector: typeof st?.selector === 'string' ? st.selector : ''
+          };
         });
         setStepStates(nextStates);
       }
-      setStatusMsg(out.success ? (out.output || 'Sequence completed.') : (`Error: ${out.error || 'Sequence failed.'}`));
+      const seqSuccess = Boolean(out.success && out.output?.success !== false);
+      setStatusMsg(
+        seqSuccess
+          ? formatSafeText(out.output, 'Sequence completed.')
+          : `Error: ${formatSafeText(out.error || out.output?.error || out.detail, 'Sequence failed.')}`
+      );
     } catch {
       setStatusMsg('Python Core (:8000) unreachable.');
     } finally {
@@ -1187,7 +1515,7 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
     }}>
       {/* Shared Top Studio Header */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: '8px',
+        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px',
         padding: '10px 14px', borderBottom: '1px solid #e4e4e7',
         background: '#ffffff', flexShrink: 0
       }}>
@@ -1197,9 +1525,9 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
         }}>
           <Globe size={14} color="#ffffff" />
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 160 }}>
           <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#09090b' }}>Browser Automation</div>
-          <div style={{ fontSize: '10px', color: '#71717a' }}>
+          <div style={{ fontSize: '10px', color: '#71717a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {mode === 'finetune'
               ? 'Finetune · Reference Tree AI + Python Background Selector Optimizer'
               : 'Live · Reference Tree + Chrome Extension'}
@@ -1208,14 +1536,15 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
         <button
           type="button"
           onClick={toggleExpand}
+          title={expanded ? 'Collapse panel' : 'Expand panel'}
           style={{
             display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
             padding: '5px 9px', fontSize: '10px', fontWeight: 600,
             border: '1px solid #d4d4d8', background: '#ffffff', color: '#09090b', cursor: 'pointer'
           }}
         >
-          {expanded ? <ArrowLeft size={11} /> : <Maximize2 size={11} />}
-          {expanded ? 'Back' : 'Expand'}
+          {expanded ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+          {expanded ? 'Collapse' : 'Expand'}
         </button>
         <button
           type="button"
@@ -1275,9 +1604,18 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
       </div>
 
       {/* 2 Connected Sidebars: Left = Action Builder, Right = Action Space */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1fr)', flex: 1, minHeight: 0 }}>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: isStacked ? '1fr' : 'minmax(0,1.1fr) minmax(0,1fr)',
+        gridTemplateRows: isStacked ? 'minmax(280px, 1.1fr) minmax(200px, 0.9fr)' : 'minmax(0, 1fr)',
+        flex: 1, minHeight: 0
+      }}>
         {/* LEFT CONNECTED SIDEBAR: ACTION SETTINGS + PROMPT BUILDER */}
-        <div style={{ borderRight: '1px solid #e4e4e7', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa' }}>
+        <div style={{
+          borderRight: isStacked ? 'none' : '1px solid #e4e4e7',
+          borderBottom: isStacked ? '1px solid #e4e4e7' : 'none',
+          display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa'
+        }}>
           <div style={{
             padding: '7px 14px', fontSize: '9.5px', fontWeight: 700,
             letterSpacing: '0.08em', color: '#71717a', borderBottom: '1px solid #e4e4e7',
@@ -1361,20 +1699,23 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
               </div>
             </div>
 
-            {/* Target Selector + 3 Extension Buttons */}
+            {/* Target Selector + 4 Extension / Builder Buttons */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
                 <label style={{ ...S.lbl, color: '#52525b' }}><MousePointer size={10} /> Target Selector</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                   <PickerButton
                     nodeId={node.id}
                     onPicked={(sel, el, full) => {
+                      const hier = full?.fingerprint?.domContext?.structuralHierarchy || full?.metadata?.domContext?.structuralHierarchy || [];
                       setDraft(p => ({
                         ...p,
                         selector: sel,
                         prompt: p.prompt || el || '',
                         candidates: full?.candidates || [],
-                        selectorStrategy: full?.optimized?.strategy || ''
+                        selectorStrategy: full?.optimized?.strategy || '',
+                        hierarchy: hier,
+                        fingerprint: full?.fingerprint || full?.metadata || null
                       }));
                       setStatusMsg(`Picked "${el || sel}" from Chrome Extension`);
                     }}
@@ -1391,6 +1732,25 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
                     }}
                   >
                     <Target size={10} /> {busyTest ? 'Testing...' : 'Test Element'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectorModal({
+                      isOpen: true,
+                      targetIdx: null,
+                      selector: draft.selector || '',
+                      hierarchy: draft.hierarchy || [],
+                      candidates: draft.candidates || [],
+                      fingerprint: draft.fingerprint || null
+                    })}
+                    title="Open PowerAutomate-style Floating DOM Selector & Trial Optimizer"
+                    style={{
+                      padding: '4px 8px', background: '#ffffff', border: '1px solid #09090b',
+                      borderRadius: 0, fontSize: '10.5px', fontWeight: 600, color: '#09090b',
+                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px'
+                    }}
+                  >
+                    <Sliders size={10} /> Edit Selector
                   </button>
                   <button
                     type="button"
@@ -1414,6 +1774,25 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
                 placeholder="CSS / role / data-testid selector (auto-filled by Pick or AI)"
                 style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '11px' }}
               />
+              {/:nth-(?:of-type|child)\(|#_r_/.test(draft.selector || '') && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px', background: '#fafafa', border: '1px solid #d4d4d8', fontSize: '10px', color: '#52525b' }}>
+                  <span>Fragile dynamic/positional selector detected.</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectorModal({
+                      isOpen: true,
+                      targetIdx: null,
+                      selector: draft.selector || '',
+                      hierarchy: draft.hierarchy || [],
+                      candidates: draft.candidates || [],
+                      fingerprint: draft.fingerprint || null
+                    })}
+                    style={{ padding: '2px 7px', background: '#09090b', color: '#ffffff', border: 'none', fontSize: '9.5px', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Optimize Structure
+                  </button>
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
@@ -1448,11 +1827,72 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
               </div>
             </div>
 
+            {/* Collapsible Advanced Execution Options */}
+            <div style={{ border: '1px solid #e4e4e7', background: '#ffffff' }}>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(v => !v)}
+                style={{
+                  width: '100%', padding: '6px 10px', background: '#fafafa', border: 'none',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  fontSize: '10px', fontWeight: 700, letterSpacing: '0.05em', color: '#52525b', cursor: 'pointer'
+                }}
+              >
+                <span>ADVANCED ENGINE OPTIONS</span>
+                <span>{showAdvanced ? '−' : '+'}</span>
+              </button>
+              {showAdvanced && (
+                <div style={{ padding: '8px 10px', borderTop: '1px solid #e4e4e7', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                  <div style={S.fld}>
+                    <label style={{ ...S.lbl, color: '#52525b' }}>Timeout (ms)</label>
+                    <input
+                      type="number"
+                      value={draft.timeout}
+                      onChange={e => setDraft(p => ({ ...p, timeout: e.target.value }))}
+                      style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '5px 7px', fontSize: '11px' }}
+                    />
+                  </div>
+                  <div style={S.fld}>
+                    <label style={{ ...S.lbl, color: '#52525b' }}>After Fill Key</label>
+                    <select
+                      value={draft.pressKey}
+                      onChange={e => setDraft(p => ({ ...p, pressKey: e.target.value }))}
+                      style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '5px 7px', fontSize: '11px' }}
+                    >
+                      <option value="">None</option>
+                      <option value="Enter">Enter (Submit)</option>
+                      <option value="Tab">Tab</option>
+                    </select>
+                  </div>
+                  <div style={S.fld}>
+                    <label style={{ ...S.lbl, color: '#52525b' }}>Tab ID</label>
+                    <input
+                      type="text"
+                      value={draft.tabId}
+                      onChange={e => setDraft(p => ({ ...p, tabId: e.target.value }))}
+                      placeholder="Active"
+                      style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '5px 7px', fontSize: '11px' }}
+                    />
+                  </div>
+                  <label style={{ gridColumn: 'span 3', display: 'flex', alignItems: 'center', gap: '12px', fontSize: '10.5px', color: '#52525b', paddingTop: '2px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={Boolean(draft.useTrustedCdp)} onChange={e => setDraft(p => ({ ...p, useTrustedCdp: e.target.checked }))} />
+                      Trusted CDP Events
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={draft.autoHeal !== false} onChange={e => setDraft(p => ({ ...p, autoHeal: e.target.checked }))} />
+                      Auto-Heal Fallback Candidates
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+
             {(statusMsg || optPreview?.candidates?.length > 0) && (
               <div style={{ border: '1px solid #e4e4e7', background: '#ffffff', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {statusMsg && (
                   <div style={{ fontSize: '11px', color: '#09090b', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
-                    {statusMsg}
+                    {formatSafeText(statusMsg)}
                   </div>
                 )}
                 {optPreview?.candidates?.slice(0, 3).map((c, cIdx) => (
@@ -1570,6 +2010,21 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
                         <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
                           <button type="button" onClick={() => moveAction(idx, -1)} title="Move up" style={{ border: '1px solid #e4e4e7', background: '#fff', color: '#52525b', fontSize: '9.5px', padding: '1px 5px', cursor: 'pointer' }}>↑</button>
                           <button type="button" onClick={() => moveAction(idx, 1)} title="Move down" style={{ border: '1px solid #e4e4e7', background: '#fff', color: '#52525b', fontSize: '9.5px', padding: '1px 5px', cursor: 'pointer' }}>↓</button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectorModal({
+                              isOpen: true,
+                              targetIdx: idx,
+                              selector: act.selector || '',
+                              hierarchy: act.hierarchy || [],
+                              candidates: act.candidates || [],
+                              fingerprint: act.fingerprint || null
+                            })}
+                            title="Open PowerAutomate-style Selector Builder"
+                            style={{ border: '1px solid #d4d4d8', background: '#fff', color: '#09090b', fontSize: '9.5px', fontWeight: 600, padding: '2px 6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                          >
+                            <Sliders size={9} /> Selector
+                          </button>
                           <button type="button" onClick={() => editAction(idx)} style={{ border: '1px solid #d4d4d8', background: '#fff', color: '#09090b', fontSize: '9.5px', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}>Edit</button>
                           <button type="button" onClick={() => runSingleAction(act, idx)} disabled={isStepRunning} style={{ border: '1px solid #09090b', background: '#09090b', color: '#fff', fontSize: '9.5px', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}>
                             {isStepRunning ? '...' : 'Run'}
@@ -1598,6 +2053,57 @@ function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onD
           )}
         </div>
       </div>
+
+      <SelectorEditorModal
+        isOpen={selectorModal.isOpen}
+        initialSelector={selectorModal.selector}
+        initialPrompt={selectorModal.targetIdx !== null ? (actionsList[selectorModal.targetIdx]?.prompt || '') : (draft.prompt || '')}
+        initialHierarchy={selectorModal.hierarchy}
+        initialCandidates={selectorModal.candidates}
+        initialFingerprint={selectorModal.fingerprint}
+        nodeId={node.id}
+        tabId={draft.tabId || d.tabId}
+        onClose={() => setSelectorModal(s => ({ ...s, isOpen: false }))}
+        onSave={({ selector: savedSel, candidates: savedCands, hierarchy: savedHier, fingerprint: savedFp, strategy }) => {
+          if (selectorModal.targetIdx !== null && actionsList[selectorModal.targetIdx]) {
+            const nextActions = actionsList.map((a, idx) =>
+              idx === selectorModal.targetIdx
+                ? {
+                    ...a,
+                    selector: savedSel,
+                    candidates: savedCands || a.candidates || [],
+                    hierarchy: savedHier || a.hierarchy || [],
+                    fingerprint: savedFp || a.fingerprint || null,
+                    selectorStrategy: strategy || a.selectorStrategy || ''
+                  }
+                : a
+            );
+            saveDraftToNode(nextActions);
+            if (editingIdx === selectorModal.targetIdx) {
+              setDraft(p => ({
+                ...p,
+                selector: savedSel,
+                candidates: savedCands || p.candidates,
+                hierarchy: savedHier || p.hierarchy,
+                fingerprint: savedFp || p.fingerprint,
+                selectorStrategy: strategy || p.selectorStrategy
+              }));
+            }
+            setStatusMsg(`Updated selector for #${selectorModal.targetIdx + 1}: ${savedSel}`);
+          } else {
+            setDraft(p => ({
+              ...p,
+              selector: savedSel,
+              candidates: savedCands || p.candidates,
+              hierarchy: savedHier || p.hierarchy,
+              fingerprint: savedFp || p.fingerprint,
+              selectorStrategy: strategy || p.selectorStrategy
+            }));
+            setStatusMsg(`Applied selector: ${savedSel}`);
+          }
+          setSelectorModal(s => ({ ...s, isOpen: false }));
+        }}
+      />
     </div>
   );
 }
@@ -1626,12 +2132,14 @@ export default function PropertiesPanel(props) {
   const node = nodes?.find(n => n.id === selectedNodeId);
 
   useEffect(() => {
-    if (!props.setRightWidth || !width) return;
+    if (!props.setRightWidth) return;
     const ntype = node?.data?.type;
-    if ((ntype === 'browser_agent' || ntype === 'browser_automation') && width < 880) {
-      props.setRightWidth(880);
+    if (ntype === 'browser_agent' || ntype === 'browser_automation') {
+      props.setRightWidth(getExpandedBrowserWidth());
+    } else if (width > 560) {
+      props.setRightWidth(380);
     }
-  }, [node?.id, node?.data?.type, width]);
+  }, [node?.id, node?.data?.type]);
 
   if (!node) return null;
 
@@ -1663,6 +2171,8 @@ export default function PropertiesPanel(props) {
   return (
     <div style={{
       width: width ? `${width}px` : '340px',
+      maxWidth: 'calc(100vw - 64px)',
+      minWidth: 0,
       height: '100%',
       minHeight: 0,
       flexShrink: 0,
@@ -2354,11 +2864,13 @@ export default function PropertiesPanel(props) {
           {/* ══════════ Browser Agent — live feed + single prompt bar ══════════ */}
           {t === 'browser_agent' && (
             <BrowserAgentSection
+              key={node.id}
               node={node}
               d={d}
               agentSteps={agentSteps}
               setNodes={setNodes}
               setRightWidth={props.setRightWidth}
+              width={width}
               setAgentSteps={props.setAgentSteps}
               onDeleteNode={handleDeleteNode}
               onClose={onClose}
@@ -2368,6 +2880,7 @@ export default function PropertiesPanel(props) {
           {/* ══════════ AI Prompt Browser Automation Studio ══════════ */}
           {t === 'browser_automation' && (
             <BrowserAutomationSection
+              key={node.id}
               node={node}
               d={d}
               ch={ch}
