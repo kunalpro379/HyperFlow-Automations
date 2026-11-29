@@ -4,7 +4,7 @@
 ## Architecture
 
 <p align="center">
-  <img src="Documentation/architecture1.png" alt="Hyperflow Architecture" width="100%" />
+  <img src="Architecture1.png" alt="Hyperflow Architecture" width="100%" />
 </p>
 
 Hyperflow is an autonomous AI automation platform that transforms complex business operations into intelligent, seamless workflows.
