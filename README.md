@@ -1,11 +1,8 @@
-
 # AUTOMATE EVERYTHING. ORCHESTRATE INTELLIGENCE. UNLEASH HYPERFLOW.
 
 ## Architecture
 
-<p align="center">
-  <img src="./Architecture1.png" alt="Hyperflow Architecture" width="100%" />
-</p>
+![Hyperflow Architecture](./Architecture1.png)
 
 Hyperflow is an autonomous AI automation platform that transforms complex business operations into intelligent, seamless workflows.
 
