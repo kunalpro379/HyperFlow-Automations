@@ -1,20 +1,16 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from typing import Dict, List
+
+from ..Security.StaticSecurityGate import StaticSecurityGate
 
 
 class ProposalValidator:
-    def validate(self, tree: dict[str, str]) -> list[str]:
-        errors = []
-        for name, content in tree.items():
-            if not name.endswith(".md"):
-                errors.append(f"{name}: only Markdown harness components are editable")
-            if "{{" in content or "{%" in content:
-                errors.append(f"{name}: template delimiters are not allowed")
-            if len(content) > 100_000:
-                errors.append(f"{name}: component exceeds 100000 characters")
-        return errors
+    """Validates candidate harness edits across prompts, skills, scripts, and subagents."""
+
+    def validate(self, tree: Dict[str, str]) -> List[str]:
+        return StaticSecurityGate.scan_tree(tree)
 
     def notes(self, text: str) -> str:
         match = re.search(r"<notes>(.*?)</notes>", text, re.S)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { formatStreamingThought } from './HarnessAgentView';
+import { formatStreamingThought, StatusTickIcon, PlanDotGridIcon, HitlMarkdown } from './HarnessAgentView';
 import {
   Bot,
   Sparkles,
@@ -35,7 +35,7 @@ import {
   Loader2
 } from 'lucide-react';
 
-// Triad HYPERFLOW/Harness hexagon logo
+// Hyperflow Graph DAG icon (crisp monochrome/black workflow graph mark)
 export const HYPERFLOWTriadIcon = ({ size = 28, color = 'currentColor', className = '' }) => (
   <svg
     width={size}
@@ -46,27 +46,23 @@ export const HYPERFLOWTriadIcon = ({ size = 28, color = 'currentColor', classNam
     className={className}
     style={{ display: 'inline-block', verticalAlign: 'middle' }}
   >
-    {/* Hexagon 1: Top Center */}
     <path
-      d="M16 2L20.5 4.6V9.8L16 12.4L11.5 9.8V4.6L16 2Z"
-      fill={color}
+      d="M8 9H15C17.2 9 18 11 18 13V19C18 21 18.8 23 21 23H24M8 9L14 16L8 23M18 16H24"
+      stroke={color}
+      strokeWidth="2.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
-    {/* Hexagon 2: Bottom Right */}
-    <path
-      d="M24 16L28.5 18.6V23.8L24 26.4L19.5 23.8V18.6L24 16Z"
-      fill={color}
-    />
-    {/* Hexagon 3: Bottom Left */}
-    <path
-      d="M8 16L12.5 18.6V23.8L8 26.4L3.5 23.8V18.6L8 16Z"
-      fill={color}
-    />
+    <circle cx="7" cy="9" r="3" fill={color} />
+    <circle cx="7" cy="23" r="3" fill={color} />
+    <circle cx="25" cy="16" r="3" fill={color} />
+    <circle cx="25" cy="23" r="2.6" fill={color} />
   </svg>
 );
 
 const AVAILABLE_MODELS = [
-  'NVIDIA Nemotron Ultra',
-  'Nemotron 4 340B Instruct',
+  'NVIDIA Nemotron 3.5 Super',
+  'NVIDIA Nemotron Nano Reasoning',
   'Meta Llama 3.1 70B',
   'SWE-2 Nemotron Flash'
 ];
@@ -83,7 +79,7 @@ export default function HarnessAgentSidebar({
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [thoughtTime, setThoughtTime] = useState(1);
-  const [selectedModel, setSelectedModel] = useState('NVIDIA Nemotron Ultra');
+  const [selectedModel, setSelectedModel] = useState('NVIDIA Nemotron 3.5 Super');
   const [showModelPicker, setShowModelPicker] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(null);
@@ -155,6 +151,84 @@ export default function HarnessAgentSidebar({
     if (type === 'thought') {
       setIsThinking(true);
       setThoughtTime(payload.duration || 1);
+    } else if (type === 'subagent_event') {
+      setIsThinking(false);
+      const rawTitle = payload.title || payload.prompt || payload.role || 'Subagent Task';
+      const cleanTitle = String(rawTitle).replace(/^Subagent:\s*/i, '').slice(0, 80);
+      const taskItem = {
+        id: payload.id || `agent_${Date.now()}`,
+        title: cleanTitle,
+        role: payload.role || 'Specialist',
+        status: payload.status || 'in_progress',
+        result: payload.result || '',
+        elapsed: payload.elapsed || ''
+      };
+      setMessages(prev => {
+        const existingIdx = prev.findLastIndex ? prev.findLastIndex(m => m.type === 'subagents_block') : -1;
+        if (existingIdx !== -1) {
+          const updated = [...prev];
+          const curr = updated[existingIdx];
+          const tIdx = curr.tasks.findIndex(t => t.id === taskItem.id);
+          const newTasks = tIdx !== -1
+            ? curr.tasks.map((t, i) => (i === tIdx ? { ...t, ...taskItem } : t))
+            : [...curr.tasks, taskItem];
+          updated[existingIdx] = { ...curr, tasks: newTasks };
+          return updated;
+        }
+        return [...prev, { role: 'assistant', type: 'subagents_block', tasks: [taskItem] }];
+      });
+    } else if (type === 'background_task') {
+      setIsThinking(false);
+      const taskItem = {
+        id: payload.task_id || payload.id || `bg_${Date.now()}`,
+        kind: payload.kind || 'tool',
+        name: payload.name || payload.tool_name || 'task',
+        status: payload.status || 'queued',
+        depth: payload.depth || 0,
+        result_preview: payload.result_preview || ''
+      };
+      setMessages(prev => {
+        const existingIdx = prev.findLastIndex ? prev.findLastIndex(m => m.type === 'background_tasks') : -1;
+        if (existingIdx === -1) {
+          return [...prev, { role: 'assistant', type: 'background_tasks', tasks: [taskItem] }];
+        }
+        const updated = [...prev];
+        const curr = updated[existingIdx];
+        const tIdx = curr.tasks.findIndex(t => t.id === taskItem.id);
+        const newTasks = tIdx === -1
+          ? [...curr.tasks, taskItem]
+          : curr.tasks.map((t, i) => (i === tIdx ? { ...t, ...taskItem } : t));
+        updated[existingIdx] = { ...curr, tasks: newTasks };
+        return updated;
+      });
+    } else if (type === 'multiagent_event') {
+      setIsThinking(false);
+      const kind = payload.kind || '';
+      if (kind === 'result' || kind === 'error') return;
+      const nodeId = payload.node_id || payload.to_node || payload.id || 'node';
+      const nodeItem = {
+        id: `${payload.orchestrator || 'agent'}:${nodeId}`,
+        orchestrator: payload.orchestrator || 'agent',
+        node_id: nodeId,
+        name: payload.name || nodeId,
+        status: kind === 'handoff' ? 'handoff' : (payload.status || 'pending'),
+        detail: payload.detail || payload.message || '',
+        result_preview: payload.result_preview || ''
+      };
+      setMessages(prev => {
+        const existingIdx = prev.findLastIndex ? prev.findLastIndex(m => m.type === 'subsystems') : -1;
+        if (existingIdx === -1) {
+          return [...prev, { role: 'assistant', type: 'subsystems', nodes: [nodeItem] }];
+        }
+        const updated = [...prev];
+        const curr = updated[existingIdx];
+        const nIdx = curr.nodes.findIndex(n => n.id === nodeItem.id);
+        const newNodes = nIdx === -1
+          ? [...curr.nodes, nodeItem]
+          : curr.nodes.map((n, i) => (i === nIdx ? { ...n, ...nodeItem } : n));
+        updated[existingIdx] = { ...curr, nodes: newNodes };
+        return updated;
+      });
     } else if (type === 'file_read') {
       setIsThinking(false);
       setMessages(prev => [
@@ -281,6 +355,10 @@ export default function HarnessAgentSidebar({
         }
         return updated;
       });
+    } else if (type === 'error') {
+      setIsThinking(false);
+      const errText = payload.message || 'Execution error';
+      setMessages(prev => [...prev, { role: 'assistant', type: 'text', content: `Error: ${errText}`, isStreaming: false }]);
     }
   };
 
@@ -770,6 +848,149 @@ export default function HarnessAgentSidebar({
             );
           }
 
+          if (msg.type === 'checklist') {
+            return (
+              <div
+                key={idx}
+                style={{
+                  borderRadius: '10px',
+                  border: `1px solid ${isDark ? '#27272e' : '#e5e7eb'}`,
+                  background: isDark ? '#18181c' : '#ffffff',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '7px'
+                }}
+              >
+                {(msg.steps || []).map((step, sIdx) => {
+                  const isDone = step.status === 'done' || step.status === 'completed';
+                  const isInProgress = step.status === 'in_progress';
+                  return (
+                    <div key={sIdx} style={{ display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px' }}>
+                      <StatusTickIcon status={step.status} isDark={isDark} size={14} variant="plan" />
+                      <span
+                        style={{
+                          color: isDone
+                            ? '#71717a'
+                            : isInProgress
+                            ? (isDark ? '#f4f4f5' : '#18181b')
+                            : (isDark ? '#a1a1aa' : '#52525b'),
+                          fontWeight: isInProgress ? 500 : 400
+                        }}
+                      >
+                        {step.title}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          }
+
+          if (msg.type === 'subagents_block') {
+            return (
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {(msg.tasks || []).map((t, tIdx) => (
+                  <div
+                    key={tIdx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '4px 6px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      color: isDark ? '#d4d4d8' : '#3f3f46'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                      <StatusTickIcon status={t.status} isDark={isDark} size={14} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        Subagent: {t.title}
+                      </span>
+                    </div>
+                    {t.elapsed && (
+                      <span style={{ fontSize: '11px', color: t.status === 'done' ? '#16a34a' : '#9ca3af' }}>
+                        {t.elapsed}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          if (msg.type === 'background_tasks') {
+            const bgTasks = msg.tasks || [];
+            return (
+              <div
+                key={idx}
+                style={{
+                  borderRadius: '8px',
+                  border: `1px solid ${isDark ? '#27272e' : '#e5e7eb'}`,
+                  background: isDark ? '#18181c' : '#fafafa',
+                  padding: '8px 10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px'
+                }}
+              >
+                <div style={{ fontSize: '11.5px', fontWeight: 600, color: isDark ? '#e4e4e7' : '#27272a' }}>
+                  Background Workers
+                </div>
+                {bgTasks.map((t, tIdx) => (
+                  <div key={tIdx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0, flex: 1 }}>
+                      <StatusTickIcon status={t.status} isDark={isDark} size={14} />
+                      <span style={{ color: isDark ? '#d4d4d8' : '#3f3f46', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {t.name}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: t.status === 'completed' ? '#16a34a' : '#a16207' }}>
+                      {t.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          if (msg.type === 'subsystems') {
+            const nodes = msg.nodes || [];
+            return (
+              <div
+                key={idx}
+                style={{
+                  borderRadius: '8px',
+                  border: `1px solid ${isDark ? '#27272e' : '#e5e7eb'}`,
+                  background: isDark ? '#18181c' : '#fafafa',
+                  padding: '8px 10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px'
+                }}
+              >
+                <div style={{ fontSize: '11.5px', fontWeight: 600, color: isDark ? '#e4e4e7' : '#27272a' }}>
+                  Agent Subsystems
+                </div>
+                {nodes.map((n, nIdx) => (
+                  <div key={nIdx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0, flex: 1 }}>
+                      <StatusTickIcon status={n.status} isDark={isDark} size={14} />
+                      <span style={{ fontSize: '10px', padding: '1px 5px', borderRadius: '4px', background: isDark ? '#27272a' : '#f4f4f5', color: isDark ? '#a1a1aa' : '#52525b' }}>
+                        {n.orchestrator}
+                      </span>
+                      <span style={{ color: isDark ? '#d4d4d8' : '#3f3f46', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {n.name}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
           // Command Card (Matches Screenshot 2: "Command ls in ...\Portfolio_2.0" + "● ls" + terminal directory listing)
           if (msg.type === 'command') {
             const isCollapsed = collapsedCommands[idx];
@@ -1015,7 +1236,10 @@ export default function HarnessAgentSidebar({
               <span>Human Approval Requested</span>
             </div>
             <div style={{ fontSize: '12px', color: isDark ? '#e4e4e7' : '#3f3f46', lineHeight: 1.5 }}>
-              {pendingHITL.description || 'Agent wants permission to execute a system command or write a file.'}
+              <HitlMarkdown
+                text={pendingHITL.description || 'Agent wants permission to execute a system command or write a file.'}
+                isDark={isDark}
+              />
             </div>
             {pendingHITL.diff && (
               <pre
@@ -1236,7 +1460,7 @@ export default function HarnessAgentSidebar({
                   fontWeight: 500
                 }}
               >
-                <HYPERFLOWTriadIcon size={14} color={backendOnline ? '#10b981' : (isDark ? '#a1a1aa' : '#52525b')} />
+                <HYPERFLOWTriadIcon size={14} color={isDark ? '#e4e4e7' : '#000000'} />
                 <span>HYPERFLOW Local</span>
               </div>
 

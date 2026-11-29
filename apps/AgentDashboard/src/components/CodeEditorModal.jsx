@@ -53,8 +53,6 @@ export default function CodeEditorModal({ isOpen, onClose, node, onSave }) {
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const handleAddFile = () => {
     const name = prompt('Enter new file name:');
     if (name && !files[name]) {
@@ -135,6 +133,8 @@ export default function CodeEditorModal({ isOpen, onClose, node, onSave }) {
     if (filename.endsWith('.json')) return 'json';
     return 'plaintext';
   };
+
+  if (!isOpen) return null;
 
   return (
     <div style={{

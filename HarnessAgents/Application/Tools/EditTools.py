@@ -13,11 +13,11 @@ def _load(ctx: ToolContext, path: str) -> tuple[Path, str]:
         raise ToolError(f"no such file: {path}")
     if ctx.files is not None:
         ctx.files.check_fresh(full)
-    return full, full.read_text(errors="replace")
+    return full, full.read_text(encoding="utf-8", errors="replace")
 
 
 def _save(ctx: ToolContext, full: Path, applied: Applied, rel: str) -> ToolOutput:
-    full.write_text(applied.text)
+    full.write_text(applied.text, encoding="utf-8")
     if ctx.files is not None:
         ctx.files.mark_written(full, applied.text)
     return ToolOutput(f"edited {rel} ({applied.strategy}, {applied.edits} edit(s))",
@@ -61,7 +61,7 @@ def apply_patch(ctx: ToolContext, patch: str) -> ToolOutput:
             raise ToolError(f"no such file in patch: {rel}")
         if ctx.files is not None:
             ctx.files.check_fresh(full)
-        old = full.read_text(errors="replace")
+        old = full.read_text(encoding="utf-8", errors="replace")
         hunks = parse_unified_diff(diff)
         try:
             applied = apply_hunks(old, hunks, strict=False)
@@ -70,7 +70,7 @@ def apply_patch(ctx: ToolContext, patch: str) -> ToolOutput:
         staged.append((full, applied.text, rel))
         results.append(f"{rel}: {applied.strategy}, {applied.edits} hunk(s)")
     for full, new_text, rel in staged:
-        full.write_text(new_text)
+        full.write_text(new_text, encoding="utf-8")
         if ctx.files is not None:
             ctx.files.mark_written(full, new_text)
     return ToolOutput("patch applied:\n" + "\n".join(results), kind="patch",

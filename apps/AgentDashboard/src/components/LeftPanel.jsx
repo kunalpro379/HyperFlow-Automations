@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
 import PremiumSidebar from './PremiumSidebar';
 import MCPPanel from './MCPPanel';
+import SearchSidebarTab from './SearchSidebarTab';
 import { Play, File, Plus, Edit2, Trash2, ArrowLeftToLine, ArrowRightToLine, UploadCloud, DownloadCloud, Save, Bot, Zap, Globe, MousePointer, Monitor, ArrowUpRight, Code2, ChevronRight, CheckCircle, ChevronDown, ChevronUp, Minus, Search, Webhook, Clock, Sparkles, GitBranch, Braces, FilePlus, FolderPlus, ChevronLeft, Folder, FileCode2, Layers, Puzzle, Plug, Settings, User, Crown, Server, Database, Maximize, Package, MessageSquare, Palette, FileText, CreditCard, ShoppingBag } from 'lucide-react';
 
 const LeftPanel = (props) => {
@@ -269,7 +270,8 @@ const LeftPanel = (props) => {
           letterSpacing: '0.3px'
         }}>
           {activeTab === 'actions' && 'Actions'}
-          {activeTab === 'files' && 'Files'}  
+          {activeTab === 'files' && 'Files'}
+          {activeTab === 'search' && 'Search'}
           {activeTab === 'templates' && 'Templates'}
           {activeTab === 'plugins' && 'Plugins'}
           {activeTab === 'integrations' && 'Integrations'}
@@ -300,6 +302,18 @@ const LeftPanel = (props) => {
           <div style={{ height: '100%', margin: '-10px' }}>
             <PremiumSidebar width={width} onAddNode={onAddNode} />
           </div>
+        )}
+
+        {activeTab === 'search' && (
+          <SearchSidebarTab
+            nodes={nodes}
+            setNodes={setNodes}
+            codeFiles={codeFiles}
+            saveCodeFiles={saveCodeFiles}
+            onOpenCodeFile={handleOpenCode}
+            onSelectNode={props.onSelectNode}
+            theme={props.theme}
+          />
         )}
 
         

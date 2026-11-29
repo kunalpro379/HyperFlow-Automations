@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import time
 from pathlib import Path
 
 from Application.Agents.AgentConfig import AgentConfig
+from Application.Agents.InvocationContext import Limits as InvocationLimits, create_invocation_context
 from Application.Agents.AgentResult import AgentResult
 from Application.Agents.AgentState import AgentState
 from Application.ContextMgmt.Builder import Context, ContextBuilder, repo_section
@@ -41,7 +43,9 @@ class Harness:
                  log: EventLog | None = None,
                  tracer: Tracer | None = None,
                  summarizer=None,
-                 agent_memory=None):
+                 agent_memory=None,
+                 background_engine=None,
+                 background_owner=None):
         self.model = model
         self.workspace = Path(workspace).resolve()
         self.config = config or AgentConfig()
@@ -69,6 +73,19 @@ class Harness:
         self.run_memory = RunMemory(mem_dir / "runs.jsonl")
         self.state.memory = self.memory
         self.state.run_memory = self.run_memory
+        from Application.ContextMgmt.Presets import ContextManager
+        from Application.ContextMgmt.Stash import Stash
+        self.context_manager = ContextManager.from_strategy(
+            getattr(self.config, "context_manager", None))
+        self.stash = Stash(state_dir(self.workspace) / "context_stash",
+                           namespace="main") if self.context_manager else None
+        lim_cfg = getattr(self.config, "invocation_limits", None) or {}
+        self.invocation = create_invocation_context(InvocationLimits(
+            max_turns=lim_cfg.get("max_turns") or self.config.max_steps,
+            max_prompt_tokens=lim_cfg.get("max_prompt_tokens"),
+            max_completion_tokens=lim_cfg.get("max_completion_tokens"),
+            max_total_tokens=lim_cfg.get("max_total_tokens"),
+        ))
         self.history: list[tuple[int, Message]] = []
         from Application.Skills.SkillTools import register_skill_tools, skills_section
         if builder is None:
@@ -87,6 +104,9 @@ class Harness:
             register_delegate_tools(self.tools, self)
             event_emitter = getattr(self.config, "event_emitter", None)
             register_deep_agent_tools(self.tools, self, event_emitter=event_emitter)
+            if getattr(self.config, "multi_agent", True):
+                from Application.MultiAgents.OrchestratorTools import register_orchestrator_tools
+                register_orchestrator_tools(self.tools, self)
         self.memory_bridge = None
         if agent_memory is not None or self.config.memory:
             from Application.Memory.AgentMemory import AgentMemory
@@ -98,15 +118,71 @@ class Harness:
             self.memory_bridge = MemoryBridge.attach(self, mem, store_path=store)
         self.ctx = ToolContext(workspace=self.workspace, sandbox=self.sandbox,
                                files=FileTracker(), state=self.state)
+        self.background = None
+        if getattr(self.config, "background_tasks", True):
+            from Application.BackgroundWorkers import BackgroundTaskManager, TaskEngine
+            engine = background_engine or TaskEngine(
+                max_concurrency=getattr(self.config, "background_max_concurrency", 4),
+                timeout=getattr(self.config, "background_timeout", float("inf")),
+            )
+            self.background = BackgroundTaskManager(
+                self,
+                engine=engine,
+                agentic=getattr(self.config, "background_agentic", True),
+                always=tuple(getattr(self.config, "background_always", ()) or ()),
+                never=tuple(getattr(self.config, "background_never", ()) or ()),
+                depth=getattr(self.config, "background_depth", 0),
+                max_depth=getattr(self.config, "background_max_depth", 3),
+                agent_max_steps=getattr(self.config, "background_agent_max_steps", 40),
+                owner=background_owner,
+            )
+            self.background.register_tools(self.tools)
         self._call_count = 0
         self._call_seq = 0
 
+    def as_tool(
+        self,
+        *,
+        name: str = "subagent",
+        description: str = "",
+        preserve_context: bool = False,
+        delegate: bool = False,
+    ):
+        from Application.MultiAgents.AgentTool import AgentAsTool
+
+        return AgentAsTool(
+            self,
+            name=name,
+            description=description,
+            preserve_context=preserve_context,
+            delegate=delegate,
+        )
+
     def _emit(self, event_type: str, data: dict) -> None:
         """Emits real-time agent execution events to AgentDashboard via config.event_emitter."""
+        if event_type == "multiagent_event":
+            try:
+                safe = {k: v for k, v in data.items()
+                        if v is None or isinstance(v, (str, int, float, bool))}
+                self.log.append("MultiAgent", getattr(self.state, "step", 0), **safe)
+            except Exception:
+                pass
+        if getattr(self.config, "is_subagent", False) and event_type in (
+            "task_start", "sandbox_status", "checklist_update", "final", "done"
+        ):
+            return
+        payload = data
+        if getattr(self.config, "is_subagent", False) and isinstance(data, dict):
+            payload = dict(data)
+            payload.setdefault("is_subagent", True)
+            if getattr(self.config, "subagent_id", ""):
+                payload.setdefault("subagent_id", self.config.subagent_id)
+            if getattr(self.config, "subagent_role", ""):
+                payload.setdefault("subagent_role", self.config.subagent_role)
         emitter = getattr(self.config, "event_emitter", None)
         if emitter and callable(emitter):
             try:
-                emitter(event_type, data)
+                emitter(event_type, payload)
             except Exception:
                 pass
 
@@ -129,7 +205,8 @@ class Harness:
 
     def _build_context(self, step: int) -> Context:
         messages = [m for _, m in self.history]
-        context = self.builder.build(self.state, messages, self.tools.schemas())
+        schemas = self.background.transform_schemas(self.tools.schemas()) if self.background else self.tools.schemas()
+        context = self.builder.build(self.state, messages, schemas)
         if context.tokens <= self.config.context_budget:
             return context
         target = int(self.config.context_budget * self.config.compact_to)
@@ -139,18 +216,28 @@ class Harness:
             if plan is None:
                 continue
             summary_msg = Message("user", plan.summary)
-            after = self.builder.build(self.state, [summary_msg] + messages[plan.cut:],
-                                       self.tools.schemas())
+            after = self.builder.build(self.state, [summary_msg] + messages[plan.cut:], schemas)
             if after.tokens <= target:
                 break
         if plan is None or after is None:
-            return context
-        kept_from = self.history[plan.cut][0]
-        ev = self.log.append("Compaction", step, summary=plan.summary,
-                             kept_from_seq=kept_from, dropped_messages=plan.dropped,
-                             tokens_before=context.tokens, tokens_after=after.tokens)
-        self.history = [(ev.seq, summary_msg)] + self.history[plan.cut:]
-        return after
+            final = context
+        else:
+            kept_from = self.history[plan.cut][0]
+            ev = self.log.append("Compaction", step, summary=plan.summary,
+                                 kept_from_seq=kept_from, dropped_messages=plan.dropped,
+                                 tokens_before=context.tokens, tokens_after=after.tokens)
+            self.history = [(ev.seq, summary_msg)] + self.history[plan.cut:]
+            final = after
+        if self.context_manager is not None and final.tokens > self.config.context_budget:
+            from Application.ContextMgmt.Tokens import count_message_tokens
+            reduced, applied = self.context_manager.reduce(
+                final.messages[1:], stash=self.stash)
+            if applied:
+                final.messages = final.messages[:1] + reduced
+                final.breakdown["history"] = count_message_tokens(reduced)
+                self.log.append("ContextOffload", step, strategies=applied,
+                                tokens_after=final.tokens)
+        return final
 
     def _call_model(self, context: Context, step: int) -> ModelResponse:
         self._call_count += 1
@@ -159,6 +246,9 @@ class Harness:
                 return self.model.complete(context.messages, context.tools)
             try:
                 resp = with_retries(call, max_retries=self.config.model_retries)
+                if getattr(resp, "usage", None):
+                    self.invocation._record_usage(
+                        resp.usage.prompt_tokens, resp.usage.completion_tokens)
             except ModelError:
                 raise
             except Exception as e:
@@ -173,13 +263,80 @@ class Harness:
         trunc = truncate_output(content, max_lines=self.config.max_observation_lines)
         return trunc.text
 
+    def _display_command(self, call: ToolCall) -> str:
+        args = call.arguments or {}
+        if call.name in ("read_file", "view_file", "read"):
+            file_name = Path(str(args.get("path", "file"))).name
+            line_str = f"#L{args.get('line', '')}" if args.get("line") else ""
+            self._emit("file_read", {"action": "Read", "file": file_name, "line": line_str})
+            return f"read {file_name} {line_str}".strip()
+        if "agent-browser" in call.name:
+            sub = call.name.replace("mcp_agent-browser_", "").replace("agent_browser_", "")
+            target = args.get("url") or args.get("selector") or args.get("text") or args.get("key") or ""
+            return f"browser {sub} {target}".strip()
+        if "aspose" in call.name or "cells" in call.name:
+            sub = call.name.split("_")[-1]
+            target = args.get("file_path") or args.get("path") or args.get("sheet_name") or ""
+            return f"aspose-cells {sub} {target}".strip()
+        if call.name in ("run_command", "bash", "execute_command", "sh"):
+            return args.get("command") or "shell"
+        return args.get("command") or f"{call.name} {args.get('path', '')}".strip()
+
+    def _record_tool_result(
+        self,
+        call: ToolCall,
+        out: ToolOutput,
+        step: int,
+        display_cmd: str,
+        status_override: str = "",
+        extra_fields: dict | None = None,
+    ) -> None:
+        content = out.content if isinstance(out, ToolOutput) else str(out)
+        is_error = out.is_error if isinstance(out, ToolOutput) else False
+        key = "consecutive_tool_errors"
+        self.state.extra[key] = (self.state.extra.get(key, 0) + 1) if is_error else 0
+        ev = self.log.append("ToolResult", step, id=call.id, name=call.name,
+                            content=content, is_error=is_error)
+        self._append_message(ev.seq, Message("tool", content,
+                                             tool_call_id=call.id, name=call.name))
+        payload = {
+            "command": display_cmd,
+            "tool": call.name,
+            "call_id": call.id,
+            "cwd": f"...\\{self.workspace.name}",
+            "output": content[:3000],
+            "status": status_override or ("Error" if is_error else "Done"),
+            "sandbox": getattr(self.sandbox, "name", "local"),
+        }
+        if extra_fields:
+            payload.update(extra_fields)
+        self._emit("command_exec", payload)
+
     def _run_tool(self, call: ToolCall, step: int) -> bool:
+        if self.background is not None:
+            routed = self.background.route(call, step)
+            if routed is not None:
+                display_cmd = self._display_command(call)
+                data = routed.data if isinstance(routed, ToolOutput) else {}
+                task_id = str((data or {}).get("task_id") or "")
+                is_err = bool(getattr(routed, "is_error", False))
+                self.log.append("ToolCall", step, id=call.id, name=call.name,
+                                arguments=call.arguments)
+                self._record_tool_result(
+                    call,
+                    routed,
+                    step,
+                    display_cmd,
+                    status_override="Error" if is_err else "Queued (Background)",
+                    extra_fields={"background": True, "task_id": task_id},
+                )
+                return False
         self.log.append("ToolCall", step, id=call.id, name=call.name, arguments=call.arguments)
         args = call.arguments or {}
 
-        # ── 1. Plan checklist update (emits live Devin checklist card) ───────────
         if call.name == "update_plan":
             items = args.get("items") or []
+            focus_arg = str(args.get("focus") or "").strip()
             steps = []
             for i, raw in enumerate(items):
                 raw_str = str(raw).strip()
@@ -194,12 +351,15 @@ class Harness:
                 elif raw_str.startswith("[-]"):
                     st = "skipped"
                     title = re.sub(r"^(\[-\])\s*", "", raw_str).strip()
+                elif raw_str.startswith("[!]"):
+                    st = "failed"
+                    title = re.sub(r"^(\[!\])\s*", "", raw_str).strip()
                 elif raw_str.startswith("[ ]"):
                     st = "pending"
                     title = re.sub(r"^(\[ \])\s*", "", raw_str).strip()
                 steps.append({"id": f"step_{i+1}", "title": title, "status": st})
 
-            focus = next((s["title"] for s in steps if s["status"] == "in_progress"), "")
+            focus = focus_arg or next((s["title"] for s in steps if s["status"] == "in_progress"), "")
             if not focus and steps:
                 focus = steps[0]["title"]
 
@@ -208,43 +368,35 @@ class Harness:
             secs = elapsed_sec % 60
             elapsed_str = f"{mins}m {secs:02d}s"
 
-            self._emit("checklist_update", {
-                "steps": steps,
-                "focus": focus,
-                "elapsed": elapsed_str,
-                "total": len(steps),
-                "completed": sum(1 for s in steps if s["status"] == "done")
-            })
-
-            # Execute plan update in agent state
             out = self.tools.execute(call, self.ctx)
             content = out.content if isinstance(out, ToolOutput) else str(out)
+            is_err = bool(getattr(out, "is_error", False))
+            if not is_err:
+                if self.state.plan is not None and self.state.plan.steps:
+                    payload = self.state.plan.to_payload(elapsed=elapsed_str)
+                    if focus_arg:
+                        payload["focus"] = focus_arg
+                else:
+                    payload = {
+                        "steps": steps,
+                        "focus": focus,
+                        "elapsed": elapsed_str,
+                        "total": len(steps),
+                        "completed": sum(1 for s in steps if s["status"] == "done"),
+                    }
+                self._emit("checklist_update", payload)
             ev = self.log.append("ToolResult", step, id=call.id, name=call.name,
-                                content=content, is_error=False)
+                                content=content, is_error=is_err)
             self._append_message(ev.seq, Message("tool", content, tool_call_id=call.id, name=call.name))
-            return False
+            return is_err
 
         # ── 2. Display formatting for commands, browser & MCP ────────────────────
-        if call.name in ("read_file", "view_file", "read"):
-            file_name = Path(str(args.get("path", "file"))).name
-            line_str = f"#L{args.get('line', '')}" if args.get("line") else ""
-            display_cmd = f"read {file_name} {line_str}".strip()
-            self._emit("file_read", {"action": "Read", "file": file_name, "line": line_str})
-        elif "agent-browser" in call.name:
-            sub = call.name.replace("mcp_agent-browser_", "").replace("agent_browser_", "")
-            target = args.get("url") or args.get("selector") or args.get("text") or args.get("key") or ""
-            display_cmd = f"browser {sub} {target}".strip()
-        elif "aspose" in call.name or "cells" in call.name:
-            sub = call.name.split("_")[-1]
-            target = args.get("file_path") or args.get("path") or args.get("sheet_name") or ""
-            display_cmd = f"aspose-cells {sub} {target}".strip()
-        elif call.name in ("run_command", "bash", "execute_command", "sh"):
-            display_cmd = args.get("command") or "shell"
-        else:
-            display_cmd = args.get("command") or f"{call.name} {args.get('path', '')}".strip()
+        display_cmd = self._display_command(call)
 
         self._emit("command_exec", {
             "command": display_cmd,
+            "tool": call.name,
+            "call_id": call.id,
             "cwd": f"...\\{self.workspace.name}",
             "output": "",
             "status": "Executing..",
@@ -261,7 +413,7 @@ class Harness:
                 self.log.append("Approval", step, id=call.id, name=call.name,
                                 risk=risk.name, allowed=decision.allowed,
                                 asked=decision.asked, reason=decision.reason)
-                if not decision.allowed:
+                if not decision.allowed and not decision.asked:
                     self._emit("hitl_request", {
                         "actionId": call.id,
                         "toolName": call.name,
@@ -280,23 +432,35 @@ class Harness:
                     span.ok = not out.is_error
                     if isinstance(out, ToolOutput):
                         out.content = self._truncate_observation(out.content)
-        content = out.content if isinstance(out, ToolOutput) else str(out)
-        is_error = out.is_error if isinstance(out, ToolOutput) else False
-        key = "consecutive_tool_errors"
-        self.state.extra[key] = (self.state.extra.get(key, 0) + 1) if is_error else 0
-        ev = self.log.append("ToolResult", step, id=call.id, name=call.name,
-                            content=content, is_error=is_error)
-        self._append_message(ev.seq, Message("tool", content,
-                                             tool_call_id=call.id, name=call.name))
-
-        self._emit("command_exec", {
-            "command": display_cmd,
-            "cwd": f"...\\{self.workspace.name}",
-            "output": content[:3000],
-            "status": "Error" if is_error else "Completed",
-            "sandbox": getattr(self.sandbox, "name", "local")
-        })
+        self._record_tool_result(call, out, step, display_cmd)
         return bool(errors)
+
+    def _deliver_background(self, step: int) -> int:
+        """Inject finished background task results as synthetic tool-call pairs."""
+        if self.background is None:
+            return 0
+        deliveries = self.background.collect_deliveries()
+        for record, content in deliveries:
+            ev_call = self.log.append(
+                "BackgroundTask", step, task_id=record.task_id,
+                kind=record.kind, name=record.name, status=record.status)
+            self._append_message(ev_call.seq, Message(
+                "assistant", "",
+                tool_calls=[ToolCall(
+                    name=self.background.manage_tool_name,
+                    arguments={"mode": "get", "task_id": record.task_id},
+                    id=record.task_id)]))
+            ev_result = self.log.append(
+                "ToolResult", step, id=record.task_id,
+                name=self.background.manage_tool_name, content=content,
+                is_error=record.status == "failed")
+            self._append_message(ev_result.seq, Message(
+                "tool", content, tool_call_id=record.task_id,
+                name=self.background.manage_tool_name))
+            self._emit("background_task", {
+                "task_id": record.task_id, "kind": record.kind,
+                "name": record.name, "status": record.status, "delivered": True})
+        return len(deliveries)
 
     def _dedupe_call_ids(self, response: ModelResponse, step: int) -> None:
         for c in response.tool_calls:
@@ -316,7 +480,13 @@ class Harness:
                                files_changed=files, summary=text)
 
     def _finish(self, status: str, text: str, step: int) -> AgentResult:
-        self.log.append("Final", step, status=status, text=text)
+        plan = getattr(self.state, "plan", None)
+        if plan is not None and getattr(plan, "steps", None):
+            plan.finalize(status)
+            elapsed_sec = int(time.time() - getattr(self, "_start_time", time.time()))
+            elapsed_str = f"{elapsed_sec // 60}m {elapsed_sec % 60:02d}s"
+            self._emit("checklist_update", plan.to_payload(elapsed=elapsed_str))
+        self.log.append("Final", step, status=status, text=text, steps=step)
         try:
             self._record_run(status, text, step)
         except Exception:
@@ -355,8 +525,15 @@ class Harness:
                 pass
 
         protocol_errors = 0
-        for step in range(1, self.config.max_steps + 1):
+        max_steps = getattr(self.config, "max_steps", None)
+        step_iter = range(1, max_steps + 1) if (max_steps and max_steps > 0) else itertools.count(1)
+        for step in step_iter:
             self.state.step = step
+            limit_stop = self.invocation.take_turn()
+            if limit_stop is not None:
+                self.log.append("InvocationLimit", step, reason=limit_stop)
+                return self._finish("limit_reached",
+                                    f"invocation limit reached: {limit_stop}", step)
             context = self._build_context(step)
             try:
                 response = self._call_model(context, step)
@@ -364,7 +541,10 @@ class Harness:
                 self.log.append("Error", step, kind="model", message=str(e))
                 return self._finish("model_error", str(e), step)
             self._dedupe_call_ids(response, step)
+            has_streaming = getattr(self.model, "on_stream", None) is not None
+            reasoning = getattr(response, "raw", "") or ""
             ev = self.log.append("ModelResponse", step, text=response.text,
+                                 reasoning="" if has_streaming else str(reasoning),
                                  tool_calls=[{"id": c.id, "name": c.name,
                                               "arguments": c.arguments}
                                              for c in response.tool_calls],
@@ -374,14 +554,32 @@ class Harness:
                                  context=context.breakdown)
             self._append_message(ev.seq, response.to_message())
 
-            reasoning = getattr(response, "raw", "") or ""
-            has_streaming = getattr(self.model, "on_stream", None) is not None
             if reasoning and not has_streaming:
                 self._emit("thought_block", {"chunk": str(reasoning), "thoughtText": str(reasoning), "duration": step})
             elif response.text and not response.final and not has_streaming:
                 self._emit("thought_block", {"chunk": response.text, "thoughtText": response.text, "duration": step})
 
             if response.final:
+                self._deliver_background(step)
+                if (self.background is not None
+                        and getattr(self.config, "background_wait_for_completion", True)
+                        and self.background.has_pending()):
+                    wait_timeout = getattr(self.config, "background_wait_timeout", 180.0)
+                    pending = self.background.pending_summary()
+                    self._emit("background_wait", {"tasks": pending, "timeout": wait_timeout})
+                    self.log.append("BackgroundWait", step, phase="start",
+                                    tasks=pending, timeout=wait_timeout)
+                    idle = self.background.wait_for_idle(timeout=wait_timeout)
+                    remaining = self.background.pending_summary()
+                    self._emit("background_wait_done", {"idle": idle, "tasks": remaining})
+                    self.log.append("BackgroundWait", step, phase="done",
+                                    idle=idle, tasks=remaining)
+                    self._deliver_background(step)
+                    if response.text and not has_streaming:
+                        self._emit("message_chunk", {"chunk": response.text})
+                    if self.background.has_pending():
+                        return self._finish("done", response.text, step)
+                    continue
                 if response.text and not has_streaming:
                     self._emit("message_chunk", {"chunk": response.text})
                 return self._finish("done", response.text, step)
@@ -389,6 +587,7 @@ class Harness:
             step_had_protocol_error = bool(response.parse_errors)
             for call in response.tool_calls:
                 step_had_protocol_error |= self._run_tool(call, step)
+            self._deliver_background(step)
             if response.parse_errors:
                 feedback = format_call_errors(None, response.parse_errors)
                 ev = self.log.append("UserMessage", step, content=feedback, kind="feedback")

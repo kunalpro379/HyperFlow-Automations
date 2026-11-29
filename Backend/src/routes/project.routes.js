@@ -69,7 +69,15 @@ router.post('/projects/code/save', (req, res) => {
   try {
     fs.mkdirSync(codeDir, { recursive: true });
     for (const [filename, content] of Object.entries(files || {})) {
-      fs.writeFileSync(path.join(codeDir, filename), content, 'utf8');
+      const destPath = path.join(codeDir, filename);
+      if (filename.endsWith('/')) {
+        fs.mkdirSync(destPath, { recursive: true });
+      } else {
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        if (content !== null && content !== undefined) {
+          fs.writeFileSync(destPath, content, 'utf8');
+        }
+      }
     }
     project.code = Object.keys(files || {}).map(name => ({ name }));
     saveProjectsDB(projects);

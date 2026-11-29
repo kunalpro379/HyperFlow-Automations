@@ -19,8 +19,25 @@ export const AuthProvider = ({ children }) => {
     return saved ? JSON.parse(saved) : null;
   });
   const [loading, setLoading] = useState(true);
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(() => {
+    try {
+      const pending = sessionStorage.getItem('hf_oauth_pending') === '1';
+      if (pending) {
+        const hasCallback =
+          window.location.hash.includes('access_token') ||
+          window.location.search.includes('code=');
+        return !hasCallback;
+      }
+    } catch (_) {}
+    return false;
+  });
   const [authConfig, setAuthConfig] = useState(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('hf_oauth_pending');
+    } catch (_) {}
+  }, []);
 
   // Initialize Supabase eagerly from environment variables if present
   const defaultSbUrl = import.meta.env.VITE_SUPABASE_URL || 'https://evpbiehpdhmxhewgfetw.supabase.co';
@@ -310,6 +327,9 @@ export const AuthProvider = ({ children }) => {
     }
 
     if (supabase) {
+      try {
+        sessionStorage.setItem('hf_oauth_pending', '1');
+      } catch (_) {}
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider || 'github',
         options: {
@@ -317,6 +337,9 @@ export const AuthProvider = ({ children }) => {
         }
       });
       if (error) {
+        try {
+          sessionStorage.removeItem('hf_oauth_pending');
+        } catch (_) {}
         console.error('Supabase OAuth Error:', error.message);
         alert(`Supabase OAuth Error: ${error.message}. Please ensure ${provider} provider is enabled in your Supabase Dashboard.`);
       }

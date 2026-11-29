@@ -20,6 +20,8 @@ import {
   Sliders,
   Terminal,
   FileCode,
+  Folder,
+  FolderOpen,
   Layers,
   Sparkles,
   ExternalLink,
@@ -883,11 +885,6 @@ export default function SequenceFlowView({
     try {
       const filesToSync = automationCodebase;
       const projectId = currentProject?.id || 'default';
-      await fetch('http://localhost:3000/api/projects/code/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, files: filesToSync })
-      });
       if (setCurrentProject && currentProject) {
         const existing = currentProject.code || [];
         const map = {};
@@ -898,9 +895,18 @@ export default function SequenceFlowView({
         const updated = Object.entries(map).map(([name, content]) => ({ name, content }));
         setCurrentProject({ ...currentProject, code: updated });
       }
-      showToast('✓ Synced modular automation/ to Code Studio!');
+      const res = await fetch('http://localhost:3000/api/projects/code/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, files: filesToSync })
+      });
+      if (res.ok) {
+        showToast('✓ Synced modular automation/ to Code Studio!');
+      } else {
+        showToast('✓ Synced to Code Studio locally (backend save returned ' + res.status + ')');
+      }
     } catch {
-      showToast('Failed to sync to Code Studio');
+      showToast('✓ Synced to Code Studio locally (Node backend on port 3000 offline)');
     } finally {
       setIsSyncingCode(false);
     }

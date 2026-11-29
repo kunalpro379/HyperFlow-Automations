@@ -155,6 +155,34 @@ export default memo(({ data, isConnectable, selected }) => {
         </div>
       )}
 
+      {type === 'browser_automation' && data.prompt && (
+        <div
+          title={data.prompt}
+          style={{
+            marginTop: '6px',
+            fontSize: '9.5px',
+            fontFamily: 'monospace',
+            color: 'var(--text-main)',
+            background: 'var(--input-bg)',
+            padding: '4px 8px',
+            borderRadius: '4px',
+            border: '1px solid var(--border-color)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '170px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px'
+          }}
+        >
+          <Icons.Bot size={10} style={{ flexShrink: 0 }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {data.prompt.length > 34 ? `${data.prompt.substring(0, 31)}...` : data.prompt}
+          </span>
+        </div>
+      )}
+
       {kind === 'mcp' && (
         <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div style={{

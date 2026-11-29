@@ -1,0 +1,94 @@
+{
+  "leaderboard": "https://skills.sh/",
+  "cli": "npx skills",
+  "registries": [
+    {
+      "id": "vercel-skills",
+      "repo": "vercel-labs/skills",
+      "url": "https://github.com/vercel-labs/skills",
+      "trust": "official",
+      "categories": ["skill-discovery", "agent-workflows"],
+      "featured_skills": ["find-skills"]
+    },
+    {
+      "id": "vercel-agent-skills",
+      "repo": "vercel-labs/agent-skills",
+      "url": "https://github.com/vercel-labs/agent-skills",
+      "trust": "official",
+      "categories": ["react", "nextjs", "web-design", "performance"],
+      "featured_skills": ["react-best-practices", "web-design-guidelines"]
+    },
+    {
+      "id": "vercel-agent-browser",
+      "repo": "vercel-labs/agent-browser",
+      "url": "https://github.com/vercel-labs/agent-browser",
+      "trust": "official",
+      "categories": ["browser", "automation", "testing"],
+      "featured_skills": ["agent-browser"]
+    },
+    {
+      "id": "anthropics-skills",
+      "repo": "anthropics/skills",
+      "url": "https://github.com/anthropics/skills",
+      "trust": "official",
+      "categories": ["documents", "design", "skill-creator", "mcp"],
+      "featured_skills": ["skill-creator", "frontend-design", "docx", "pdf", "pptx"]
+    },
+    {
+      "id": "openai-skills",
+      "repo": "openai/skills",
+      "url": "https://github.com/openai/skills",
+      "trust": "official",
+      "categories": ["coding", "agents", "workflows"],
+      "featured_skills": []
+    },
+    {
+      "id": "microsoft-skills",
+      "repo": "microsoft/skills",
+      "url": "https://github.com/microsoft/skills",
+      "trust": "official",
+      "categories": ["azure", "cloud", "dotnet", "python"],
+      "featured_skills": []
+    },
+    {
+      "id": "github-awesome-copilot",
+      "repo": "github/awesome-copilot",
+      "url": "https://github.com/github/awesome-copilot",
+      "trust": "official",
+      "categories": ["prompts", "instructions", "agents", "copilot"],
+      "featured_skills": []
+    },
+    {
+      "id": "obra-superpowers",
+      "repo": "obra/superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "trust": "community-trusted",
+      "categories": ["debugging", "planning", "brainstorming", "tdd"],
+      "featured_skills": ["systematic-debugging", "brainstorming"]
+    },
+    {
+      "id": "wshobson-agents",
+      "repo": "wshobson/agents",
+      "url": "https://github.com/wshobson/agents",
+      "trust": "community",
+      "categories": ["multi-agent", "plugins", "subagents"],
+      "featured_skills": []
+    },
+    {
+      "id": "open-agent-craft",
+      "repo": "open-agent-craft/awesome-agent-skills",
+      "url": "https://github.com/open-agent-craft/awesome-agent-skills",
+      "trust": "community",
+      "categories": ["awesome-list", "skills"],
+      "featured_skills": []
+    },
+    {
+      "id": "sickn33-awesome-skills",
+      "repo": "sickn33/agentic-awesome-skills",
+      "url": "https://github.com/sickn33/agentic-awesome-skills",
+      "trust": "community",
+      "categories": ["awesome-list", "agentic-skills"],
+      "featured_skills": []
+    }
+  ]
+}

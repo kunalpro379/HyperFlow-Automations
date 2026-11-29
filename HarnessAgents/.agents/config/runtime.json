@@ -1,0 +1,49 @@
+{
+  "default_provider": "nemotron",
+  "default_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "model_aliases": {
+    "NVIDIA Nemotron 3.5 Super": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "NVIDIA Nemotron Ultra": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "SWE-2 Flash Medium": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "NVIDIA Nemotron Nano Reasoning": "nvidia/nemotron-3-nano-30b-a3b",
+    "SWE-2 Nemotron Flash": "nvidia/nemotron-3-nano-30b-a3b"
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 5050,
+    "stream_timeout_s": 180
+  },
+  "agent": {
+    "preset": "full",
+    "sandbox": "local",
+    "sandbox_image": "python:3.12-slim",
+    "max_steps": null,
+    "context_budget": 64000,
+    "cli_context_budget": 24576,
+    "memory": true,
+    "allow_delegate": true,
+    "multi_agent": true,
+    "background_max_concurrency": 4,
+    "auto_approve": "workspace_write",
+    "deny_above": "dangerous"
+  },
+  "adaptation": {
+    "auto_sweep_enabled": true,
+    "adapt_every": 2,
+    "auto_promote": true,
+    "synthesize_skills": true,
+    "synthesize_scripts": true,
+    "synthesize_guardrails": true,
+    "dataset_root": ".agents/.harness/adaptation/datasets",
+    "output_root": ".agents/.harness/adaptation",
+    "k": 1,
+    "mode": "parallel",
+    "max_steps": null,
+    "context_budget": 32768
+  },
+  "mcp_config_paths": [
+    "{agents_dir}/mcp.json",
+    "{harness_dir}/.agents/mcp.json",
+    "{workspace}/.harness/mcp.json"
+  ]
+}

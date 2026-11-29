@@ -9,7 +9,7 @@ import torch
 from Application.Memory.Embedding.Embedder import Embedder
 from Application.Memory.Semantic.Extraction import HEDGE_RE, TRANSIENT_RE
 
-Source = Literal["user", "tool", "model"]
+Source = Literal["user", "tool", "model", "harness-square"]
 
 _STABLE_RE = re.compile(r"\b(always|never|prefer|default|is|uses|policy|convention|owner|command)\b", re.I)
 _EXPLICIT_RE = re.compile(r"\b(remember|important|must|do not|don't|never|always|note that)\b", re.I)
@@ -64,7 +64,7 @@ class MemoryWriter:
         v = self.embedder.encode([text])[0]
         novelty = 1.0 if len(self.stored) == 0 else 1.0 - float((self.stored @ v).max().clamp(min=0))
 
-        base_stability = {"user": 0.6, "tool": 0.35, "model": 0.3}[event.source]
+        base_stability = {"user": 0.6, "tool": 0.35, "model": 0.3, "harness-square": 0.55}.get(event.source, 0.4)
         stability = base_stability + 0.25 * bool(_STABLE_RE.search(text)) \
             - 0.4 * bool(TRANSIENT_RE.search(text)) - 0.25 * bool(_VOLATILE_RE.search(text)) \
             - 0.4 * bool(_CHATTER_RE.search(text))
@@ -73,16 +73,17 @@ class MemoryWriter:
             importance = self.importance_fn(event)
         else:
             importance = 0.3 + 0.3 * bool(_EXPLICIT_RE.search(text)) + 0.3 * bool(_ERROR_RE.search(text))
-            if event.reward is not None:
-                importance += 0.3 * abs(event.reward)
+            reward = getattr(event, "reward", None)
+            if reward is not None:
+                importance += 0.3 * abs(reward)
 
-        confidence = {"user": 0.9, "tool": 0.85, "model": 0.5}[event.source]
+        confidence = {"user": 0.9, "tool": 0.85, "model": 0.5, "harness-square": 0.85}.get(event.source, 0.6)
         if HEDGE_RE.search(text):
             confidence *= 0.5
 
         if TRANSIENT_RE.search(text):
             scope = "session"
-        elif event.entities:
+        elif getattr(event, "entities", None):
             scope = "project"
         else:
             scope = "global"

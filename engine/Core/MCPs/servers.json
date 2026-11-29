@@ -204,9 +204,9 @@
       "PANDASTOCK_API_TOKEN": ""
     },
     "docs": "https://github.com/D-Asce/pandastocksdk",
-    "enabled": true,
+    "enabled": false,
     "folder": "Finance/PandaStock",
-    "status": "connected"
+    "status": "disconnected"
   },
   "langsmith-server": {
     "id": "langsmith-server",
@@ -240,9 +240,9 @@
       "OPENAI_API_KEY": "${OPENAI_API_KEY}"
     },
     "docs": "https://developers.llamaindex.ai/for-agents/",
-    "enabled": true,
+    "enabled": false,
     "folder": "Frameworks/LlamaIndex",
-    "status": "connected"
+    "status": "disconnected"
   },
   "mcp-ads-server": {
     "id": "mcp-ads-server",
@@ -259,9 +259,9 @@
       "META_ACCESS_TOKEN": ""
     },
     "docs": "https://mcp-ads.com/",
-    "enabled": true,
+    "enabled": false,
     "folder": "Marketing/Ads",
-    "status": "connected"
+    "status": "disconnected"
   },
   "hyperresearch-mcp": {
     "id": "hyperresearch-mcp",
@@ -277,9 +277,9 @@
       "HYPERRESEARCH_API_KEY": ""
     },
     "docs": "https://hyperresearch.ai/docs/mcp",
-    "enabled": true,
+    "enabled": false,
     "folder": "Research/Hyperresearch",
-    "status": "connected"
+    "status": "disconnected"
   },
   "brave-search": {
     "id": "brave-search",

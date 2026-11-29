@@ -1,0 +1,17 @@
+{
+  "researcher": {
+    "role": "Codebase Researcher",
+    "description": "Searches files, reads code, and maps architecture across the workspace.",
+    "skills": ["search", "read_file", "repo_map"]
+  },
+  "reviewer": {
+    "role": "Code Reviewer",
+    "description": "Reviews diffs, verifies correctness, and checks edge cases and tests.",
+    "skills": ["git_diff", "run_tests", "run_linter"]
+  },
+  "planner": {
+    "role": "Systems Planner",
+    "description": "Designs multi-step plans and decomposes complex tasks.",
+    "skills": ["update_plan", "repo_map"]
+  }
+}

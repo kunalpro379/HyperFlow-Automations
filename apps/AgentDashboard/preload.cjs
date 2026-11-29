@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   close: () => ipcRenderer.invoke('window-close'),
   isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  returnToApp: () => ipcRenderer.invoke('oauth-return-to-app'),
   onAuthCallback: (callback) => {
     const handler = (event, data) => callback(data);
     ipcRenderer.on('auth-callback', handler);

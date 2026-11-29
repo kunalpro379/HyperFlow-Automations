@@ -45,6 +45,26 @@ function isPortActive(port, pathName = '/') {
   });
 }
 
+async function waitForBackendHttp(timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const active = await isPortActive(BACKEND_PORT);
+    if (active) {
+      const ok = await new Promise((resolve) => {
+        const req = http.get(`http://localhost:${BACKEND_PORT}/`, (res) => {
+          res.resume();
+          resolve(res.statusCode >= 200 && res.statusCode < 500);
+        });
+        req.setTimeout(1500, () => { req.destroy(); resolve(false); });
+        req.on('error', () => resolve(false));
+      });
+      if (ok) return true;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
 async function startBackendProcesses() {
   const rootDir = path.resolve(__dirname, '../..');
   const fs = require('fs');
@@ -160,19 +180,190 @@ function createWindow() {
     if (targetUrl) shell.openExternal(targetUrl);
   });
 
+  const isLocalAppUrl = (targetUrl) => {
+    if (!targetUrl || targetUrl === 'about:blank') return true;
+    return (
+      targetUrl.startsWith('http://localhost') ||
+      targetUrl.startsWith('http://127.0.0.1') ||
+      targetUrl.startsWith('https://localhost') ||
+      targetUrl.startsWith('file://')
+    );
+  };
+
+  let lastLocalAppUrl = '';
+
+  const loadLocalAppEntry = async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (lastLocalAppUrl) {
+      await mainWindow.loadURL(lastLocalAppUrl);
+      return;
+    }
+    if (isDev) {
+      await mainWindow.loadURL(`http://localhost:${DASHBOARD_DEV_PORT}`);
+    } else {
+      const active = await waitForBackendHttp();
+      if (active) {
+        await mainWindow.loadURL(`http://localhost:${BACKEND_PORT}`);
+      } else {
+        await mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
+      }
+    }
+  };
+
+  ipcMain.handle('oauth-return-to-app', async () => {
+    await loadLocalAppEntry();
+  });
+
+  const injectExternalNavBar = (contents) => {
+    if (!contents || contents.isDestroyed()) return;
+    const currentUrl = contents.getURL();
+    if (isLocalAppUrl(currentUrl)) return;
+
+    let hostLabel = '';
+    try {
+      hostLabel = new URL(currentUrl).hostname || '';
+    } catch (_) {
+      hostLabel = '';
+    }
+
+    contents.executeJavaScript(`
+      (() => {
+        try {
+          if (document.getElementById('hyperflow-oauth-topbar')) return;
+          if (!document.body && !document.documentElement) return;
+
+          if (!document.documentElement.dataset.hfNavPadApplied) {
+            document.documentElement.dataset.hfNavPadApplied = '1';
+            document.documentElement.style.paddingTop = '40px';
+          }
+
+          const bar = document.createElement('div');
+          bar.id = 'hyperflow-oauth-topbar';
+          bar.style.cssText = [
+            'position:fixed',
+            'top:0',
+            'left:0',
+            'right:0',
+            'height:40px',
+            'z-index:2147483647',
+            'display:flex',
+            'align-items:center',
+            'justify-content:space-between',
+            'padding:0 16px',
+            'background:#09090b',
+            'color:#fafafa',
+            'border-bottom:1px solid rgba(255,255,255,0.14)',
+            'font-family:Inter,system-ui,-apple-system,sans-serif',
+            'font-size:12.5px',
+            'box-sizing:border-box',
+            '-webkit-app-region:drag'
+          ].join(';');
+
+          const backBtn = document.createElement('button');
+          backBtn.id = 'hyperflow-oauth-back-btn';
+          backBtn.type = 'button';
+          backBtn.style.cssText = [
+            'display:inline-flex',
+            'align-items:center',
+            'gap:7px',
+            'background:transparent',
+            'border:1px solid rgba(255,255,255,0.18)',
+            'border-radius:0px',
+            'color:#fafafa',
+            'font-size:12.5px',
+            'font-weight:500',
+            'padding:5px 11px',
+            'cursor:pointer',
+            'line-height:1',
+            '-webkit-app-region:no-drag'
+          ].join(';');
+          backBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg><span>Back</span>';
+          backBtn.onmouseenter = () => { backBtn.style.background = 'rgba(255,255,255,0.1)'; };
+          backBtn.onmouseleave = () => { backBtn.style.background = 'transparent'; };
+          backBtn.onclick = () => {
+            if (window.electronAPI && typeof window.electronAPI.returnToApp === 'function') {
+              window.electronAPI.returnToApp();
+            } else if (window.history.length > 1) {
+              window.history.back();
+            }
+          };
+
+          const titleWrap = document.createElement('div');
+          titleWrap.style.cssText = 'display:flex;align-items:center;gap:8px;color:#a1a1aa;font-size:11.5px;font-weight:500;pointer-events:none;';
+          titleWrap.textContent = ${JSON.stringify(hostLabel ? `Hyperflow Access · ${hostLabel}` : 'Hyperflow Access')};
+
+          const controls = document.createElement('div');
+          controls.style.cssText = 'display:flex;align-items:center;gap:4px;-webkit-app-region:no-drag;';
+
+          const mkCtrl = (label, onClick) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = label;
+            btn.style.cssText = 'width:28px;height:26px;background:transparent;border:none;color:#a1a1aa;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;';
+            btn.onmouseenter = () => { btn.style.color = '#fafafa'; btn.style.background = 'rgba(255,255,255,0.08)'; };
+            btn.onmouseleave = () => { btn.style.color = '#a1a1aa'; btn.style.background = 'transparent'; };
+            btn.onclick = onClick;
+            return btn;
+          };
+
+          controls.appendChild(mkCtrl('—', () => window.electronAPI && window.electronAPI.minimize && window.electronAPI.minimize()));
+          controls.appendChild(mkCtrl('✕', () => window.electronAPI && window.electronAPI.close && window.electronAPI.close()));
+
+          bar.appendChild(backBtn);
+          bar.appendChild(titleWrap);
+          bar.appendChild(controls);
+          (document.body || document.documentElement).appendChild(bar);
+        } catch (_) {}
+      })();
+    `).catch(() => {});
+  };
+
   // Load URL
   if (isDev) {
     mainWindow.loadURL(`http://localhost:${DASHBOARD_DEV_PORT}`);
   } else {
     // In production or packaged mode, connect to local Express server or direct build
-    isPortActive(BACKEND_PORT).then((active) => {
-      if (active) {
+    waitForBackendHttp().then((active) => {
+      if (active && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.loadURL(`http://localhost:${BACKEND_PORT}`);
-      } else {
+      } else if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
       }
     });
   }
+
+  // If the load fails (backend still booting, etc.) retry against the backend
+  mainWindow.webContents.on('did-fail-load', (_e, errorCode, _desc, validatedURL, isMainFrame) => {
+    if (!isMainFrame || isDev) return;
+    if (validatedURL && validatedURL.startsWith(`http://localhost:${BACKEND_PORT}`)) {
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          waitForBackendHttp(10000).then((ok) => {
+            if (ok) mainWindow.loadURL(`http://localhost:${BACKEND_PORT}`);
+          });
+        }
+      }, 1500);
+    }
+  });
+
+  mainWindow.webContents.on('did-navigate', (_, url) => {
+    if (isLocalAppUrl(url) && url !== 'about:blank') {
+      lastLocalAppUrl = url;
+    } else {
+      injectExternalNavBar(mainWindow.webContents);
+    }
+  });
+  mainWindow.webContents.on('did-navigate-in-page', (_, url) => {
+    if (!isLocalAppUrl(url)) injectExternalNavBar(mainWindow.webContents);
+  });
+  mainWindow.webContents.on('dom-ready', () => {
+    const url = mainWindow.webContents.getURL();
+    if (!isLocalAppUrl(url)) injectExternalNavBar(mainWindow.webContents);
+  });
+  mainWindow.webContents.on('did-finish-load', () => {
+    const url = mainWindow.webContents.getURL();
+    if (!isLocalAppUrl(url)) injectExternalNavBar(mainWindow.webContents);
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);

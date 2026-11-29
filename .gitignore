@@ -178,3 +178,25 @@ $RECYCLE.BIN/
 # ==========================================
 Experiments/
 DONTSEEMEE/
+
+# ==========================================
+# Runtime Caches, Sessions, Logs & Agent State
+# ==========================================
+ChromeSessions/
+**/ChromeSessions/
+.sessions/
+**/.sessions/
+.agent_runs/
+**/.agent_runs/
+.agent_checkpoints/
+**/.agent_checkpoints/
+.agents/.harness/
+**/.agents/.harness/
+Logger/
+*.log
+*.pma
+vectors.db
+*.sqlite
+*.sqlite3
+engine/Core/data/browser_automations/
+

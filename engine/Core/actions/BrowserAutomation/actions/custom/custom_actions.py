@@ -128,23 +128,20 @@ RECORDER_INJECT_JS = """
     function computeSelector(el) {
         if (!el || el === document.body || el === document.documentElement) return 'body';
 
-        // 1. Data attributes & stable IDs
-        for (const attr of ['data-testid', 'data-qa', 'data-cy', 'data-action', 'name', 'id']) {
+        for (const attr of ['data-testid', 'data-test-id', 'data-qa', 'data-cy', 'data-action', 'aria-label', 'placeholder', 'name', 'id']) {
             const v = el.getAttribute && el.getAttribute(attr);
-            if (v && !v.match(/^[0-9]+$/)) {
+            if (v && !/^[0-9]+$/.test(v) && v.length < 60) {
                 if (attr === 'id') return '#' + CSS.escape(v);
-                return `[${attr}="${CSS.escape(v)}"]`;
+                return `[${attr}="${v.replace(/"/g, '\\\\"')}"]`;
             }
         }
 
-        // 2. Button or Link with text content
         const tag = el.tagName.toLowerCase();
         const text = (el.innerText || el.textContent || '').trim();
         if ((tag === 'button' || tag === 'a') && text && text.length < 35 && !text.includes('\\n')) {
             return `${tag}:has-text("${text.replace(/"/g, '\\\\"')}")`;
         }
 
-        // 3. Class + Tag selector
         if (el.className && typeof el.className === 'string') {
             const firstClass = el.className.trim().split(/\\s+/)[0];
             if (firstClass && !firstClass.includes(':') && !firstClass.includes('[')) {
@@ -159,11 +156,15 @@ RECORDER_INJECT_JS = """
         return (el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || el.tagName).trim().slice(0, 30);
     }
 
-    // Intercept clicks
+    // Intercept clicks (ignore text-input focus clicks to prevent fill noise)
     document.addEventListener('click', (e) => {
         const el = e.target;
         if (!el) return;
         const tag = el.tagName.toLowerCase();
+        if (['input', 'textarea'].includes(tag) && !['checkbox', 'radio', 'submit', 'button', 'reset'].includes(el.type)) {
+            return;
+        }
+        if (tag === 'select') return;
         const isCheck = tag === 'input' && (el.type === 'checkbox' || el.type === 'radio');
         const nodeType = isCheck ? 'browser_check' : 'browser_click';
         const sel = computeSelector(el);
@@ -180,30 +181,50 @@ RECORDER_INJECT_JS = """
         }
     }, true);
 
-    // Intercept input changes (debounced)
-    let fillTimer = null;
+    // Intercept input changes (debounced + password masked)
+    const fillTimers = new WeakMap();
     document.addEventListener('input', (e) => {
         const el = e.target;
         if (!el) return;
         const tag = el.tagName.toLowerCase();
         if (tag !== 'input' && tag !== 'textarea') return;
+        if (['checkbox', 'radio', 'submit', 'button'].includes(el.type)) return;
 
-        clearTimeout(fillTimer);
-        fillTimer = setTimeout(() => {
+        clearTimeout(fillTimers.get(el));
+        fillTimers.set(el, setTimeout(() => {
             const sel = computeSelector(el);
-            const val = el.value || '';
+            const isSensitive = el.type === 'password' || /password|secret|token|otp|cvv/i.test(el.name || el.id || '');
+            const val = isSensitive ? '{{secret:password}}' : (el.value || '');
             const lbl = el.getAttribute('placeholder') || el.getAttribute('name') || 'Input';
             if (window.__hyperflow_record_action) {
                 window.__hyperflow_record_action({
                     nodeType: 'browser_fill',
                     selector: sel,
                     value: val,
-                    label: `Fill "${val.slice(0, 20)}"`,
+                    label: `Fill ${lbl}`,
                     tagName: tag,
                     url: window.location.href
                 });
             }
-        }, 500);
+        }, 550));
+    }, true);
+
+    // Intercept dropdown selects
+    document.addEventListener('change', (e) => {
+        const el = e.target;
+        if (!el || el.tagName.toLowerCase() !== 'select') return;
+        const sel = computeSelector(el);
+        const optText = el.options && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : el.value;
+        if (window.__hyperflow_record_action) {
+            window.__hyperflow_record_action({
+                nodeType: 'browser_dropdown',
+                selector: sel,
+                value: el.value,
+                label: `Select "${optText}"`,
+                tagName: 'select',
+                url: window.location.href
+            });
+        }
     }, true);
 
     // Intercept special keys (Enter, Escape, Tab)

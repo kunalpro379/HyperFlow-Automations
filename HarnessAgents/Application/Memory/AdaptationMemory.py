@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .AgentMemory import AgentMemory
 from .Records.Episode import Episode
+from .Writing.Writer import MemoryEvent
 
 from ..Adaptation.Config.SweepConfig import SweepConfig
 
@@ -20,18 +21,20 @@ class AdaptationMemoryBridge:
 
     def record(self, domain: str, task_id: str, notes: str, deliverable: str) -> None:
         text = f"Harness adaptation for {domain}/{task_id}: {notes}\nDeliverable summary: {deliverable[:2000]}"
-        self.memory.observe(type("MemoryEvent", (), {
-            "text": text,
-            "t": time.time(),
-            "source": "harness-square",
-        })())
+        self.memory.observe(MemoryEvent(
+            text=text,
+            source="harness-square",
+            t=time.time(),
+            reward=1.0 if deliverable.strip() else 0.0,
+            entities=[domain, task_id],
+        ))
         self.memory.record_step(Episode(
-            task=task_id,
+            state=f"{domain}/{task_id}",
             action="adapt-harness",
             observation=notes[:1000],
             reward=1.0 if deliverable.strip() else 0.0,
             t=time.time(),
-            session=self.config.namespace,
+            task=task_id,
             entity=domain,
         ))
         self.memory.end_task(task_id)

@@ -1,22 +1,39 @@
 {
   "manifest_version": 3,
-  "name": "Hyperflow Element Inspector & Playwright CodeGen",
-  "version": "5.0",
-  "description": "Smart DOM element inspector, multi-attribute optimizer, AI context generator and Playwright code generator.",
+  "name": "Hyperflow Browser Observer, Inspector & CDP Engine",
+  "version": "6.0.0",
+  "description": "Modular browser observation, intent recording, semantic fingerprinting, context-reduced Element Registry, and Chrome DevTools Protocol (CDP) bridge for Hyperflow.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage",
     "tabs",
     "alarms",
-    "contextMenus"
+    "contextMenus",
+    "debugger",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Hyperflow Element Inspector & Playwright CodeGen v5.0"
+    "default_popup": "src/ui/popup.html",
+    "default_title": "Hyperflow Inspector & CDP Engine v6.0",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "src/ui/popup.html"
   },
   "externally_connectable": {
     "matches": [
@@ -35,11 +52,25 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "all_frames": true,
+      "js": [
+        "src/content/core/namespace.js",
+        "src/content/ui/overlay_ui.js",
+        "src/content/dom/dom_utils.js",
+        "src/content/dom/selector_engine.js",
+        "src/content/dom/fingerprint.js",
+        "src/content/dom/snapshot_builder.js",
+        "src/content/recorder/spa_observer.js",
+        "src/content/recorder/intent_recorder.js",
+        "src/content/runtime/validator.js",
+        "src/content/runtime/dom_executor.js",
+        "src/content/core/controller.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "src/background/service_worker.js",
+    "type": "module"
   }
 }

@@ -38,6 +38,7 @@ class ToolContext:
     sandbox: Any = None
     files: Any = None
     state: Any = None
+    cancel_signal: Any = None
 
 
 @dataclass

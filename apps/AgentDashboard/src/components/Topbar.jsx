@@ -9,7 +9,7 @@ export default function Topbar({
   onDeploy, isDeploying, onClear, onRun, isRunning, isPaused, onPause, onResume, onStop,
   theme, onToggleTheme, onOpenCodeEditor, currentProject, onRecord, isRecording, onStopRecord, onPickElement, isPicking, useCodegen, setUseCodegen,
   canvasViewMode = 'canvas', setCanvasViewMode = () => {},
-  user, license, onOpenAuth,
+  user, license, onOpenAuth, onOpenProfile,
   onToggleLLMFeed, isLLMFeedOpen = false, llmMessageCount = 0,
   activeTab = 'files', isCanvasView = true
 }) {
@@ -489,7 +489,7 @@ export default function Topbar({
         {/* ── 5. User Profile / Subscription Status (VS Code subtle avatar/badge) ── */}
         {user ? (
           <div
-            onClick={onOpenAuth}
+            onClick={() => (onOpenProfile ? onOpenProfile() : onOpenAuth())}
             style={{
               display: 'flex',
               alignItems: 'center',

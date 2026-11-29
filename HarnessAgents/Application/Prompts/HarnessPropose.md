@@ -1,6 +1,6 @@
-# Harness proposal
+# Harness² Recursive Self-Improvement Proposal
 
-You are editing the Hyperflow harness for one benchmark task.
+You are evolving the Hyperflow `.agents/` harness from real conversation and rollout evidence.
 
 Dimension: {dimension}
 
@@ -10,12 +10,19 @@ Task:
 Evidence is available under:
 {evidence}
 
-Inspect the task, base trajectories, deliverables, existing harness files, library entries, and candidate pool in the evidence below. Every change must be justified by evidence. Preserve the requested deliverable format.
+Inspect the task, base trajectories, deliverables, existing `.agents/` files, Experience Library entries, and candidate pool below. Every edit must be justified by observed failures, inefficiencies, or repeatable workflows in the evidence.
 
-To apply a change, output the COMPLETE new content of each edited Markdown harness file inside a block:
+## What You Should Synthesize
+1. **Reusable Skills (`skills/<skill-name>/SKILL.md`)**: When a multi-step procedure, domain pattern, or tool sequence recurs, package it into a focused skill with YAML frontmatter (`name`, `description`) and crisp instructions.
+2. **Reusable Deterministic Scripts (`scripts/<script_name>.py`)**: When repeated validation, parsing, checking, or transformation logic appears, write a clean, safe standalone Python helper script (avoid `eval`, `exec`, `shell=True`, `os.environ` secret access).
+3. **Guardrails & Tool Guidance (`prompts/Guardrails.md`, `prompts/ToolGuidance.md`)**: Record failure-prevention rules, verification gates, and preferred tool patterns learned from the conversation.
+4. **Subagent Roster (`subagents/roster.json`)**: Refine or add specialized subagent roles if delegation would clearly improve future runs.
 
-<file name="SystemInstructions.md">
-...full new file content...
+## Output Format
+Emit complete updated/new files inside `<file path="...">` blocks using relative paths (`prompts/...`, `skills/<name>/SKILL.md`, `scripts/<name>.py`, or `subagents/roster.json`):
+
+<file path="skills/example-skill/SKILL.md">
+...complete file content...
 </file>
 
-Only .md files may be emitted. Finish with a `<notes>` block identifying each change and the trajectory evidence behind it. If the evidence does not justify a change, emit no file blocks and explain in `<notes>`.
+Finish with exactly one `<notes>...</notes>` block explaining what you generated/updated and the exact trajectory evidence behind it. If no change is justified, emit no `<file>` blocks and explain why in `<notes>`.

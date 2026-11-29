@@ -1,5 +1,31 @@
 [
   {
+    "id": "1795877005431",
+    "name": "TEST",
+    "directory": "WorkflowEngine 2",
+    "folderPath": "C:\\IDOLIZE_BUSINESS_SOLUTIONS\\AgenticAI\\HYPERFLOW\\services\\Projects\\TEST",
+    "createdAt": "2026-11-28T14:43:25.431Z",
+    "userId": "developer-unrestricted",
+    "workflows": [],
+    "code": [
+      {
+        "name": "automation/main.py"
+      },
+      {
+        "name": "automation/config.py"
+      },
+      {
+        "name": "automation/browser/playwright_steps.py"
+      },
+      {
+        "name": "automation/workflow_execution.py"
+      },
+      {
+        "name": "automation/workflow_graph.json"
+      }
+    ]
+  },
+  {
     "id": "1795497244224",
     "name": "TEST",
     "directory": "Test",

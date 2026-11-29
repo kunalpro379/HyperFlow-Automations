@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -11,6 +12,7 @@ from Application.Types.Messages import Message
 EVENT_TYPES = {
     "UserMessage", "ModelResponse", "ToolCall", "ToolResult", "Patch",
     "TestResult", "Approval", "Compaction", "Checkpoint", "Error", "Final",
+    "BackgroundTask", "BackgroundWait", "MultiAgent",
 }
 
 
@@ -28,6 +30,7 @@ class EventLog:
         self.path = Path(path) if path else None
         self.events: list[Event] = []
         self.subscribers: list[Callable[[Event], None]] = []
+        self._lock = threading.Lock()
         self._t0 = time.monotonic()
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -39,14 +42,15 @@ class EventLog:
     def append(self, type: str, step: int, **data: Any) -> Event:
         if type not in EVENT_TYPES:
             raise ValueError(f"unknown event type {type!r}")
-        ev = Event(len(self.events), step, round(time.monotonic() - self._t0, 4), type, data)
-        self.events.append(ev)
-        if self.path:
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(asdict(ev), ensure_ascii=False) + "\n")
-        for fn in self.subscribers:
-            fn(ev)
-        return ev
+        with self._lock:
+            ev = Event(len(self.events), step, round(time.monotonic() - self._t0, 4), type, data)
+            self.events.append(ev)
+            if self.path:
+                with self.path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(asdict(ev), ensure_ascii=False) + "\n")
+            for fn in self.subscribers:
+                fn(ev)
+            return ev
 
     def load(self, path: str | Path | None = None) -> None:
         src = Path(path) if path else self.path

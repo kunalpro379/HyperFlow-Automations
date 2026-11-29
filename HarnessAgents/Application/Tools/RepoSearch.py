@@ -9,7 +9,9 @@ from pathlib import Path
 from Application.Tools.BaseTool import ToolError
 
 _SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "dist",
-              "build", ".harness", ".idea", ".vscode", "target", ".output", ".tanstack", ".wrangler"}
+              "build", ".harness", ".idea", ".vscode", "target", ".output",
+              ".tanstack", ".wrangler", "DONTSEEMEE", ".next", ".cache",
+              ".agents", ".sessions", "coverage"}
 
 
 @dataclass

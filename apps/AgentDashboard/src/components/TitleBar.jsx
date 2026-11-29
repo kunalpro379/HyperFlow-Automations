@@ -1,10 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { Minus, Square, Copy, X, ShieldCheck, Zap, Globe, Lock, ExternalLink } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Minus, Square, Copy, X, ShieldCheck, Globe, ExternalLink,
+  ChevronDown, ChevronRight, User, Layers, BarChart2, Settings, Keyboard, Palette
+} from 'lucide-react';
 
-export default function TitleBar({ currentProject, user, license, onOpenAuth, theme = 'dark' }) {
+export default function TitleBar({
+  currentProject,
+  user,
+  license,
+  onOpenAuth,
+  onOpenProfile,
+  onOpenSettings,
+  onToggleTheme,
+  theme = 'dark',
+}) {
   const [isMaximized, setIsMaximized] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const isElectron = typeof window !== 'undefined' && !!window.electronAPI;
   const isLight = theme === 'light';
+
+  useEffect(() => {
+    const close = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, []);
 
   useEffect(() => {
     if (!isElectron) return;
@@ -135,75 +157,207 @@ export default function TitleBar({ currentProject, user, license, onOpenAuth, th
         </span>
       </div>
 
-      {/* Right: Auth Status & Window Controls */}
+      {/* Right: Account Avatar Dropdown, Auth Status & Window Controls */}
       <div style={{ display: 'flex', alignItems: 'center', height: '100%', WebkitAppRegion: 'no-drag' }}>
-        {/* Auth status badge */}
-        {user ? (
-          <div
-            onClick={onOpenAuth}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '2px 9px',
-              marginRight: '8px',
-              background: 'rgba(56, 189, 248, 0.1)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              borderRadius: '4px',
-              fontSize: '11px',
-              fontWeight: 600,
-              color: '#38bdf8',
-              cursor: 'pointer',
-              transition: 'background 0.15s ease'
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(56, 189, 248, 0.18)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'rgba(56, 189, 248, 0.1)'}
-            title={
-              license?.allowed
-                ? `Trial started: ${license.trialStartedAt ? new Date(license.trialStartedAt).toLocaleString() : 'N/A'}\nTrial ends: ${license.trialEndsAt ? new Date(license.trialEndsAt).toLocaleString() : 'N/A'}\nTime left: ${license.trialDaysLeft ?? 0}d ${license.trialHoursLeft ?? 0}h`
-                : 'Trial Expired'
-            }
-          >
-            <ShieldCheck size={12} />
-            <span>
-              {license?.allowed
-                ? `${license.trialDaysLeft ?? 7}d ${license.trialHoursLeft ? `${license.trialHoursLeft}h ` : ''}Trial`
-                : 'Trial Expired'}
-            </span>
-          </div>
-        ) : (
+        {!user && (
           <button
-            onClick={openWebsiteLogin}
+            onClick={() => (onOpenAuth ? onOpenAuth() : openWebsiteLogin())}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               padding: '3px 9px',
               marginRight: '8px',
-              background: 'rgba(255, 255, 255, 0.06)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.06)',
+              border: `1px solid ${isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.1)'}`,
               borderRadius: '4px',
               fontSize: '11px',
               fontWeight: 500,
-              color: '#94a3b8',
+              color: isLight ? '#475569' : '#94a3b8',
               cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)';
-              e.currentTarget.style.color = '#ffffff';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
-              e.currentTarget.style.color = '#94a3b8';
             }}
             title="Sign in with your hyperflow.in account"
           >
             <Globe size={11} />
             <span>Login</span>
-            <ExternalLink size={10} />
           </button>
         )}
+
+        {/* Green Circular Initials Avatar + Windsurf-style Account Dropdown */}
+        <div ref={menuRef} style={{ position: 'relative', marginRight: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(prev => !prev)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '2px 6px 2px 2px',
+              borderRadius: '999px',
+              border: `1px solid ${isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'}`,
+              background: isLight ? '#ffffff' : 'rgba(255,255,255,0.06)',
+              cursor: 'pointer',
+            }}
+            title="Account, Profiles & Settings"
+          >
+            <span
+              style={{
+                width: '20px',
+                height: '20px',
+                borderRadius: '50%',
+                background: '#22c55e',
+                color: '#ffffff',
+                fontSize: '10px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {(user?.displayName || user?.username || user?.email || 'HF')
+                .split(/\s+/)
+                .map(w => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </span>
+            <ChevronDown size={11} color={isLight ? '#475569' : '#94a3b8'} />
+          </button>
+
+          {menuOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '30px',
+                right: 0,
+                width: '292px',
+                background: isLight ? '#ffffff' : '#18181b',
+                border: `1px solid ${isLight ? '#e5e7eb' : '#27272a'}`,
+                borderRadius: '10px',
+                boxShadow: '0 12px 32px rgba(0,0,0,0.22)',
+                padding: '6px',
+                zIndex: 100000,
+                color: isLight ? '#111827' : '#f4f4f5',
+                fontSize: '12.5px',
+              }}
+            >
+              {[
+                {
+                  icon: User,
+                  label: `Hyperflow Account (${user?.email || user?.username || 'Local'} - My Team)`,
+                  onClick: () => (onOpenProfile ? onOpenProfile() : onOpenAuth?.()),
+                },
+                {
+                  icon: Layers,
+                  label: 'Profiles',
+                  onClick: () => onOpenProfile?.(),
+                },
+                {
+                  icon: BarChart2,
+                  label: 'Hyperflow Usage',
+                  onClick: () => onOpenSettings?.('plan'),
+                },
+              ].map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    item.onClick();
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '7px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    fontSize: '12.5px',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.background = isLight ? '#f3f4f6' : '#27272a'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <item.icon size={13} color={isLight ? '#6b7280' : '#9ca3af'} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+                </button>
+              ))}
+
+              <div style={{ height: '1px', background: isLight ? '#e5e7eb' : '#27272a', margin: '5px 0' }} />
+
+              {[
+                { icon: Settings, label: 'Editor Settings', onClick: () => onOpenSettings?.('general') },
+                { icon: Keyboard, label: 'Open Keyboard Shortcuts', hint: 'Ctrl+K Ctrl+S', onClick: () => onOpenSettings?.('shortcuts') },
+                { icon: Palette, label: `Themes (${isLight ? 'Light' : 'Dark'})`, arrow: true, onClick: () => onToggleTheme?.() },
+              ].map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    item.onClick();
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '7px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.background = isLight ? '#f3f4f6' : '#27272a'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <item.icon size={13} color={isLight ? '#6b7280' : '#9ca3af'} />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.hint && <span style={{ fontSize: '11px', color: isLight ? '#9ca3af' : '#71717a' }}>{item.hint}</span>}
+                  {item.arrow && <ChevronRight size={13} color={isLight ? '#9ca3af' : '#71717a'} />}
+                </button>
+              ))}
+
+              <div style={{ height: '1px', background: isLight ? '#e5e7eb' : '#27272a', margin: '5px 0' }} />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenAuth?.();
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '7px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#2563eb',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.background = isLight ? '#eff6ff' : 'rgba(37,99,235,0.14)'; }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+              >
+                <ShieldCheck size={13} />
+                <span>{user ? 'Manage Access & Sign Out' : 'Sign In / Access Portal'}</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Window controls: Minimize, Maximize, Close */}
         <div style={{ display: 'flex', height: '100%' }}>

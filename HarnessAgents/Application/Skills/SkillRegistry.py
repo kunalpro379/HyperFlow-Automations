@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -20,20 +21,27 @@ _FM_FIELD = re.compile(r"^(name|description)\s*:\s*(.+)$", re.M)
 
 
 class SkillRegistry:
-    """Discovers agent skills from .agents/skills/<name>/SKILL.md."""
+    """Discovers agent skills from one or more .agents/skills/<name>/SKILL.md roots."""
 
-    def __init__(self, root: str | Path):
-        self.root = Path(root)
+    def __init__(self, root: str | Path | Iterable[str | Path]):
+        if isinstance(root, (str, Path)):
+            self.roots = [Path(root)]
+        else:
+            self.roots = [Path(r) for r in root]
+        self.root = self.roots[0]
 
     def list(self) -> list[Skill]:
-        if not self.root.is_dir():
-            return []
-        skills = []
-        for skill_md in sorted(self.root.glob("*/SKILL.md")):
-            name, description = self._parse(skill_md)
-            skills.append(Skill(name or skill_md.parent.name, description,
-                                skill_md.parent))
-        return skills
+        by_name: dict[str, Skill] = {}
+        for root in self.roots:
+            if not root.is_dir():
+                continue
+            for skill_md in sorted(root.glob("*/SKILL.md")):
+                name, description = self._parse(skill_md)
+                resolved_name = name or skill_md.parent.name
+                key = resolved_name.lower()
+                if key not in by_name:
+                    by_name[key] = Skill(resolved_name, description, skill_md.parent)
+        return sorted(by_name.values(), key=lambda s: s.name.lower())
 
     def get(self, name: str) -> Skill | None:
         wanted = name.strip().lower()
@@ -41,6 +49,20 @@ class SkillRegistry:
             if skill.name.lower() == wanted or skill.directory.name.lower() == wanted:
                 return skill
         return None
+
+    def match(self, query: str, top_k: int = 8) -> list[tuple[int, Skill]]:
+        tokens = [t for t in re.split(r"\W+", (query or "").lower()) if len(t) > 1]
+        skills = self.list()
+        if not tokens:
+            return [(1, s) for s in skills[:top_k]]
+        scored: list[tuple[int, Skill]] = []
+        for s in skills:
+            hay = f"{s.name} {s.description}".lower()
+            score = sum(3 if t in s.name.lower() else 1 for t in tokens if t in hay)
+            if score > 0:
+                scored.append((score, s))
+        scored.sort(key=lambda item: (-item[0], item[1].name.lower()))
+        return scored[:top_k]
 
     def load(self, skill: Skill) -> str:
         parts = [skill.skill_md.read_text(encoding="utf-8", errors="replace").strip()]

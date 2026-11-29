@@ -4,11 +4,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from Application.ContextMgmt.HarnessTree import HarnessTree
 from Application.LLM.Model import ModelProvider
 
 _FILE_BLOCK = re.compile(
-    r'<file\s+name="([^"]+\.md)"[^>]*>(.*?)</file>', re.S | re.I)
-_NAME_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\.md")
+    r'<file\s+(?:name|path)="([^"]+)"[^>]*>(.*?)</file>', re.S | re.I
+)
 
 _MAX_FILE = 20_000
 _MAX_ROLLOUT = 6_000
@@ -35,9 +36,17 @@ def _read(path: Path, limit: int) -> str:
         return ""
 
 
+def _normalize_component_path(raw_name: str) -> str:
+    clean = raw_name.strip().replace("\\", "/").lstrip("/")
+    if clean in ("SystemInstructions.md", "Guardrails.md", "ToolGuidance.md"):
+        return f"prompts/{clean}"
+    if "/" not in clean and clean.endswith(".md"):
+        return f"prompts/{clean}"
+    return clean
+
+
 def gather_evidence(context_dir: Path) -> str:
-    """Inline the evidence directory into prompt text — the proposer model
-    has no tools, so everything it needs must be in the message."""
+    """Inline the evidence directory into prompt text for the proposer model."""
     parts: list[str] = []
     total = 0
 
@@ -53,8 +62,10 @@ def gather_evidence(context_dir: Path) -> str:
 
     harness_dir = context_dir / "harness"
     if harness_dir.is_dir():
-        for path in sorted(harness_dir.glob("*.md")):
-            add(f"Harness file: {path.name}", _read(path, _MAX_FILE))
+        for path in sorted(harness_dir.rglob("*")):
+            if path.is_file() and path.suffix in (".md", ".py", ".json"):
+                rel = path.relative_to(harness_dir).as_posix()
+                add(f"Harness file: {rel}", _read(path, _MAX_FILE))
 
     rollouts = context_dir / "rollouts"
     if rollouts.is_dir():
@@ -76,20 +87,19 @@ def gather_evidence(context_dir: Path) -> str:
         for cand in sorted(pool.iterdir()):
             if not cand.is_dir():
                 continue
-            add(f"Pool candidate: {cand.name}",
-                "harness files: " + ", ".join(
-                    p.name for p in (cand / "harness").glob("*.md"))
-                if (cand / "harness").is_dir() else "")
-            add(f"Pool rollout: {cand.name}",
-                _read(cand / "rollout.md", _MAX_POOL_ITEM))
-            add(f"Pool deliverable: {cand.name}",
-                _read(cand / "deliverable.md", _MAX_POOL_ITEM))
+            cand_files = [
+                p.relative_to(cand / "harness").as_posix()
+                for p in (cand / "harness").rglob("*")
+                if p.is_file()
+            ] if (cand / "harness").is_dir() else []
+            add(f"Pool candidate: {cand.name}", "harness files: " + ", ".join(cand_files))
+            add(f"Pool rollout: {cand.name}", _read(cand / "rollout.md", _MAX_POOL_ITEM))
+            add(f"Pool deliverable: {cand.name}", _read(cand / "deliverable.md", _MAX_POOL_ITEM))
 
     library = context_dir / "library"
     if library.is_dir():
         for path in sorted(library.rglob("*.md"))[:20]:
-            add(f"Library: {path.relative_to(library)}",
-                _read(path, _MAX_POOL_ITEM))
+            add(f"Library: {path.relative_to(library)}", _read(path, _MAX_POOL_ITEM))
 
     return "\n".join(parts)
 
@@ -101,18 +111,21 @@ class ModelProposer:
     def call(self, mission: str, context_dir: Path, label: str) -> ProposalReply:
         evidence = gather_evidence(context_dir)
         instruction = (
-            "You are proposing an edit to the Hyperflow harness. You have no "
+            "You are proposing an edit to the Hyperflow .agents harness. You have no "
             "tools — everything you need is inline below.\n\n"
+            "EDITABLE SURFACE (.agents/):\n"
+            "  - prompts/SystemInstructions.md, prompts/Guardrails.md, prompts/ToolGuidance.md\n"
+            "  - skills/<skill-name>/SKILL.md (domain procedures)\n"
+            "  - scripts/<script_name>.py (deterministic Python helpers)\n"
+            "  - subagents/roster.json (subagent definitions)\n\n"
             "OUTPUT CONTRACT — follow exactly:\n"
-            "1. For every harness file you change or create, emit one block:\n"
-            "   <file name=\"FileName.md\">\n"
-            "   ...the COMPLETE new file content...\n"
+            "1. Prefer the smallest effective fix (e.g., a skill or script instead of prompt bloat).\n"
+            "2. For every harness file you change or create, emit one block:\n"
+            '   <file path="skills/my-skill/SKILL.md">\n'
+            "   ...COMPLETE new file content...\n"
             "   </file>\n"
-            "   Only .md files are allowed. Emit the full file, not a diff.\n"
-            "2. End with exactly one <notes>...</notes> block explaining each "
-            "change and the trajectory evidence behind it.\n"
-            "3. If no change is justified, emit no <file> blocks and say why "
-            "in <notes>.\n\n"
+            "3. End with exactly one <notes>...</notes> block explaining the trajectory evidence.\n"
+            "4. If no change is justified, emit no <file> blocks and explain in <notes>.\n\n"
             + mission
             + "\n\n## Evidence\n"
             + evidence
@@ -121,10 +134,12 @@ class ModelProposer:
         reply = ProposalReply(response.text or "")
         harness_dir = context_dir / "harness"
         harness_dir.mkdir(parents=True, exist_ok=True)
-        for name, content in _FILE_BLOCK.findall(reply.text):
-            if not _NAME_OK.fullmatch(name):
+        for raw_name, content in _FILE_BLOCK.findall(reply.text):
+            rel = _normalize_component_path(raw_name)
+            if not HarnessTree.is_safe_rel_path(rel):
                 continue
-            (harness_dir / name).write_text(content.strip() + "\n",
-                                             encoding="utf-8")
-            reply.edited.append(name)
+            target = harness_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content.strip() + "\n", encoding="utf-8")
+            reply.edited.append(rel)
         return reply

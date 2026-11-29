@@ -30,6 +30,15 @@ app.use('/api/stream', streamRoute);
 app.use('/api/projects', projectsRoute);
 app.use('/api', pickerRoute);
 
+// Generic event bridge: engine/services push live events -> dashboard SSE
+app.post('/api/emit', (req, res) => {
+  const state = require('./state');
+  const { event, data } = req.body || {};
+  if (!event) return res.status(400).json({ success: false, error: 'event required' });
+  state.broadcast(event, data || {});
+  res.json({ success: true });
+});
+
 // Public endpoints for agent-to-human interaction and webhooks
 app.post('/api/human-ask', (req, res) => {
   const { nodeId, type, data } = req.body;
@@ -141,6 +150,196 @@ app.post('/api/harness/approval', async (req, res) => {
 app.get('/api/harness/hitl/pending', async (req, res) => {
   try {
     const r = await harnessProxy('get', '/harness/hitl/pending', null, 5000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/skills', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/skills', null, 10000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/skills/find', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/skills/find', req.body, 25000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/skills/install', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/skills/install', req.body, 45000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/adapt/status', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/adapt/status', null, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/adapt/library', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/adapt/library', null, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/adapt/run', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/adapt/run', req.body, 15000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/adapt/promote', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/adapt/promote', req.body, 10000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/adapt/rollback', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/adapt/rollback', req.body, 10000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/config', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/config', null, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/config', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/config', req.body, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/harness/config/roster', async (req, res) => {
+  try {
+    const r = await harnessProxy('get', '/harness/config/roster', null, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/harness/config/roster', async (req, res) => {
+  try {
+    const r = await harnessProxy('post', '/harness/config/roster', req.body, 8000);
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+// ── Browser Optimization & CodeGen Proxy Endpoints (:8000) ───────────────────
+app.post('/api/browser/snapshot', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/snapshot`, req.body, { timeout: 20000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/query-to-selector', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/query-to-selector`, req.body, { timeout: 45000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/automation/optimize', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/automation/optimize`, req.body, { timeout: 15000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/browser/automation/status/:jobId', async (req, res) => {
+  try {
+    const r = await axios.get(`${PYTHON_BACKEND_URL}/browser/automation/status/${encodeURIComponent(req.params.jobId)}`, { timeout: 10000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/agent-run', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/agent-run`, req.body, { timeout: 300000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/selector/optimize', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/selector/optimize`, req.body, { timeout: 10000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/codegen', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/codegen`, req.body, { timeout: 10000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.get('/api/browser/session/:sessionId/script', async (req, res) => {
+  try {
+    const r = await axios.get(`${PYTHON_BACKEND_URL}/browser/session/${encodeURIComponent(req.params.sessionId)}/script`, { timeout: 10000 });
+    res.json(r.data);
+  } catch (e) {
+    res.status(502).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/browser/compile', async (req, res) => {
+  try {
+    const r = await axios.post(`${PYTHON_BACKEND_URL}/browser/compile`, req.body, { timeout: 15000 });
     res.json(r.data);
   } catch (e) {
     res.status(502).json({ success: false, error: e.message });

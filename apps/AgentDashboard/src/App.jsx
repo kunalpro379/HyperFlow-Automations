@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useParams } from 'react-router-dom';
 import {
   ReactFlow,
@@ -63,6 +63,8 @@ import { RESEARCH_AND_TOOL_USE_TEMPLATE } from './templates/research_and_tool_fl
 import { PRODUCTION_LANGGRAPH_AGENT_TEMPLATE } from './templates/production_langgraph_flow';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthModal from './components/AuthModal';
+import ProfileView from './components/ProfileView';
+import SettingsView from './components/SettingsView';
 import LandingPortal from './components/LandingPortal';
 import VSCodeWelcomeView from './components/VSCodeWelcomeView';
 import LLMResponseSidebar from './components/LLMResponseSidebar';
@@ -210,10 +212,24 @@ function MainApp() {
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [recordUrl, setRecordUrl] = useState('https://google.com');
   const [recordSessionName, setRecordSessionName] = useState('global_session');
+  const [recordMode, setRecordMode] = useState('playwright'); // playwright | extension
   const navigate = useNavigate();
 
   // Access Control & 7-Day Trial Auth Hook
-  const { user, license, showAuthModal, setShowAuthModal, token, isBypassed } = useAuth();
+  const { user, license, showAuthModal, setShowAuthModal, token, isBypassed, logout } = useAuth();
+  const [showProfileView, setShowProfileView] = useState(false);
+  const [showSettingsOverlay, setShowSettingsOverlay] = useState(false);
+  const [settingsSection, setSettingsSection] = useState('general');
+
+  const openProfilePage = () => {
+    setShowSettingsOverlay(false);
+    setShowProfileView(true);
+  };
+  const openSettingsPage = (section = 'general') => {
+    setSettingsSection(section);
+    setShowProfileView(false);
+    setShowSettingsOverlay(true);
+  };
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -365,6 +381,8 @@ function MainApp() {
 
   const [reactFlowInstance, setReactFlowInstance] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const selectedNodeRef = useRef(null);
+  selectedNodeRef.current = selectedNode;
 
   const [toastMessage, setToastMessage] = useState(null);
   const showToast = (message) => {
@@ -393,7 +411,8 @@ function MainApp() {
   const [isLLMFeedOpen, setIsLLMFeedOpen] = useState(false);
   const [llmMessages, setLlmMessages] = useState([]);
   const [leftWidth, setLeftWidth] = useState(320);
-  const [rightWidth, setRightWidth] = useState(340);
+  const [rightWidth, setRightWidth] = useState(380);
+  const [agentSteps, setAgentSteps] = useState({});
   const [isCustomWorkflowOpen, setIsCustomWorkflowOpen] = useState(false);
   const [customWorkflowActions, setCustomWorkflowActions] = useState([]);
   const [clipboardNodes, setClipboardNodes] = useState([]);
@@ -649,19 +668,72 @@ function MainApp() {
     setShowRecordModal(true);
   };
 
-  const stopRecording = async () => {
-    try {
-      await fetch('http://localhost:8000/action/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'browser_close', sessionId: recordSessionName || 'global_session' })
+  const savePlaywrightCodeToProject = (scriptText, filename = 'automation/playwright_recorded.py') => {
+    if (!scriptText) return;
+    const projectId = currentProject?.id || 'default';
+    fetch('http://localhost:3000/api/projects/code/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId, files: { [filename]: scriptText } })
+    }).catch(() => {});
+
+    if (currentProject) {
+      setCurrentProject(prev => {
+        if (!prev) return prev;
+        const existing = prev.code || [];
+        const map = {};
+        existing.forEach(f => { map[f.name] = f.content; });
+        map[filename] = scriptText;
+        return { ...prev, code: Object.entries(map).map(([name, content]) => ({ name, content })) };
       });
-    } catch { }
-    setIsRecording(false);
-    showToast('Live recording stopped.');
+    }
   };
 
-  const startRecording = async (url, sessionId) => {
+  const stopRecording = async () => {
+    const sid = recordSessionName || 'global_session';
+    if (recordMode === 'extension') {
+      await fetch('http://localhost:3000/api/deactivate-picker', { method: 'POST' }).catch(() => {});
+      try {
+        const browserSteps = nodes.filter(n => n.data?.type?.startsWith('browser_')).map(n => n.data);
+        const cgRes = await fetch('http://localhost:3000/api/browser/codegen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ steps: browserSteps, isAsync: true })
+        });
+        const cgData = await cgRes.json();
+        if (cgData?.script) savePlaywrightCodeToProject(cgData.script);
+      } catch {}
+    } else {
+      try {
+        const res = await fetch('http://localhost:8000/action/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'browser_close', sessionId: sid })
+        });
+        const data = await res.json();
+        if (data?.session_script) {
+          savePlaywrightCodeToProject(data.session_script);
+        }
+      } catch { }
+    }
+    setIsRecording(false);
+    showToast('Live recording stopped & Playwright code saved.');
+  };
+
+  const startRecording = async (url, sessionId, mode = recordMode) => {
+    setRecordMode(mode);
+    if (mode === 'extension') {
+      setIsRecording(true);
+      showToast('Extension Smart Recorder active — interact with any Chrome tab!');
+      try {
+        await fetch('http://localhost:3000/api/activate-live-record', { method: 'POST' });
+      } catch {
+        setIsRecording(false);
+        showToast('Could not reach Node bridge at localhost:3000.');
+      }
+      return;
+    }
+
     if (!url) {
       setIsRecording(false);
       return;
@@ -676,11 +748,20 @@ function MainApp() {
       const res = await fetch('http://localhost:8000/action/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'browser_record', url: formattedUrl, live: true, codegen: false, sessionId: sessionId })
+        body: JSON.stringify({
+          type: 'browser_record',
+          url: formattedUrl,
+          live: true,
+          codegen: useCodegen,
+          openDevtools: false,
+          sessionId: sessionId
+        })
       });
       const data = await res.json();
       if (data && data.success) {
-        showToast('Recording session finished. Flow saved.');
+        const script = data.output?.script || data.session_script;
+        if (script) savePlaywrightCodeToProject(script);
+        showToast('Recording finished. Playwright script saved to Code Studio.');
       }
     } catch (err) {
       showToast('Recording stopped or backend closed.');
@@ -841,6 +922,36 @@ function MainApp() {
 
     eventSource.addEventListener('live_record_node', (e) => {
       const data = JSON.parse(e.data);
+      const activeSelNode = selectedNodeRef.current;
+      if (activeSelNode?.data?.type === 'browser_automation') {
+        const recAction = (data.action || data.nodeType?.replace('browser_', '') || 'click').toLowerCase();
+        const nextAct = {
+          id: `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          action: recAction === 'open' ? 'navigate' : recAction,
+          prompt: data.label || '',
+          selector: data.selector || '',
+          value: data.url || data.value || data.key || '',
+          candidates: data.candidates || [],
+          selectorStrategy: data.optimized?.strategy || '',
+          inVar: '',
+          outVar: ''
+        };
+        setNodes(nds => nds.map(n => {
+          if (n.id !== activeSelNode.id) return n;
+          const prevActions = Array.isArray(n.data.actions) ? n.data.actions : [];
+          const stepNum = prevActions.length + 1;
+          return {
+            ...n,
+            data: {
+              ...n.data,
+              actions: [...prevActions, { ...nextAct, outVar: `step_${stepNum}_result` }]
+            }
+          };
+        }));
+        showToast(`Added recorded step (${nextAct.action}) to Browser Automation Action Space`);
+        return;
+      }
+
       const newNodeId = `node_auto_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
       setNodes(nds => {
         const { position, capturedLastId } = computeNextNodePosition(nds);
@@ -886,6 +997,9 @@ function MainApp() {
             data: data.data,
             params: data.params,
             selector: data.selector,
+            candidates: data.candidates || [],
+            fingerprint: data.fingerprint || data.metadata || null,
+            selectorStrategy: data.optimized?.strategy || '',
             value: data.value,
             key: data.key,
             action: data.action,
@@ -934,6 +1048,16 @@ function MainApp() {
       }, 50);
     });
 
+    eventSource.addEventListener('browser_agent_step', (e) => {
+      const data = JSON.parse(e.data);
+      const nid = data.nodeId;
+      if (!nid) return;
+      setAgentSteps(prev => {
+        const list = [...(prev[nid] || []), data].slice(-200);
+        return { ...prev, [nid]: list };
+      });
+    });
+
     eventSource.addEventListener('picker_status', (e) => {
       const data = JSON.parse(e.data);
       if (data.status === 'idle') {
@@ -946,6 +1070,22 @@ function MainApp() {
 
     eventSource.addEventListener('element_picked', (e) => {
       const data = JSON.parse(e.data);
+      const activeSelNode = selectedNodeRef.current;
+      if (!data.nodeId && activeSelNode?.data?.type === 'browser_automation') {
+        setNodes(nds => nds.map(n => n.id === activeSelNode.id ? {
+          ...n,
+          data: {
+            ...n.data,
+            selector: data.selector,
+            candidates: data.candidates || [],
+            fingerprint: data.fingerprint || data.metadata || null,
+            selectorStrategy: data.optimized?.strategy || ''
+          }
+        } : n));
+        window.dispatchEvent(new CustomEvent('hf-browser-automation-picked', { detail: { nodeId: activeSelNode.id, ...data } }));
+        showToast(`Captured "${data.label || data.selector}" into Browser Automation builder`);
+        return;
+      }
       if (!data.nodeId) {
         const newNodeId = `node_auto_${Date.now()}`;
         setNodes(nds => {
@@ -957,8 +1097,11 @@ function MainApp() {
             position: position,
             data: {
               type: 'browser_click',
-              label: 'Smart Node',
+              label: data.label ? `Click ${data.label}` : 'Smart Node',
               selector: data.selector,
+              candidates: data.candidates || [],
+              fingerprint: data.fingerprint || data.metadata || null,
+              selectorStrategy: data.optimized?.strategy || '',
               desc: `Picked: ${data.label || 'element'}`
             }
           };
@@ -1326,6 +1469,8 @@ function MainApp() {
         },
       };
       setNodes((nds) => { const n = nds.concat(newNode); saveHistory(n, edges); return n; });
+      setSelectedNode(newNode);
+      setIsRightPanelOpen(true);
     },
     [reactFlowInstance, setNodes, captureNodeId, saveHistory, edges],
   );
@@ -1482,49 +1627,111 @@ function MainApp() {
     );
   }
 
+  const renderAccountViews = (activeTheme) => {
+    if (!showAuthModal && !showProfileView && !showSettingsOverlay) return null;
+    return (
+      <div style={{ position: 'absolute', inset: 0, zIndex: 90, display: 'flex', overflow: 'hidden' }}>
+        {showAuthModal ? (
+          <AuthModal
+            isOpen={showAuthModal}
+            onClose={() => setShowAuthModal(false)}
+            theme={activeTheme}
+            onOpenProfile={openProfilePage}
+          />
+        ) : showProfileView ? (
+          <ProfileView
+            user={user}
+            license={license}
+            isBypassed={isBypassed}
+            theme={activeTheme}
+            onToggleTheme={toggleTheme}
+            onBack={() => setShowProfileView(false)}
+            onOpenSettings={() => openSettingsPage('general')}
+            onOpenAuth={() => {
+              setShowProfileView(false);
+              setShowAuthModal(true);
+            }}
+            onLogout={() => {
+              logout();
+              setShowProfileView(false);
+            }}
+          />
+        ) : (
+          <SettingsView
+            theme={activeTheme}
+            onToggleTheme={toggleTheme}
+            workflowTitle={workflowTitle}
+            setWorkflowTitle={setWorkflowTitle}
+            onBack={() => setShowSettingsOverlay(false)}
+            onOpenProfile={openProfilePage}
+            onOpenAuth={() => {
+              setShowSettingsOverlay(false);
+              setShowAuthModal(true);
+            }}
+            user={user}
+            license={license}
+            isBypassed={isBypassed}
+            initialSection={settingsSection}
+          />
+        )}
+      </div>
+    );
+  };
+
   // ── VS Code / Cursor Style Welcome Screen (White Theme)
   if (!user || screen === SCREEN.LANDING) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: '#ffffff', color: '#1e293b' }}>
-        <TitleBar theme="light" currentProject={currentProject} user={user} license={license} onOpenAuth={() => setShowAuthModal(true)} />
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          <VSCodeWelcomeView
-            user={user}
-            license={license}
-            onOpenAuth={() => setShowAuthModal(true)}
-            onNewWorkflow={() => {
-              if (!user) {
-                setShowAuthModal(true);
-                return;
-              }
-              const newProj = {
-                id: `flow_${Date.now()}`,
-                name: 'Untitled Automation',
-                description: 'Created from Desktop Welcome Screen',
-                directory: 'Default',
-                count: 1,
-                updated: 'Just now'
-              };
-              setCurrentProject(newProj);
-              setWorkflowTitle(newProj.name);
-              setNodes(initialNodes);
-              setEdges([]);
-              setScreen(SCREEN.WORKFLOW);
-            }}
-            onOpenProject={(proj) => {
-              if (!user) {
-                setShowAuthModal(true);
-                return;
-              }
-              if (proj) {
-                handleOpenProject(proj);
-              } else {
-                setScreen(SCREEN.HOME);
-              }
-            }}
-          />
+        <TitleBar
+          theme="light"
+          currentProject={currentProject}
+          user={user}
+          license={license}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={openProfilePage}
+          onOpenSettings={openSettingsPage}
+          onToggleTheme={toggleTheme}
+        />
+        <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <VSCodeWelcomeView
+              user={user}
+              license={license}
+              onOpenAuth={() => setShowAuthModal(true)}
+              onNewWorkflow={() => {
+                if (!user) {
+                  setShowAuthModal(true);
+                  return;
+                }
+                const newProj = {
+                  id: `flow_${Date.now()}`,
+                  name: 'Untitled Automation',
+                  description: 'Created from Desktop Welcome Screen',
+                  directory: 'Default',
+                  count: 1,
+                  updated: 'Just now'
+                };
+                setCurrentProject(newProj);
+                setWorkflowTitle(newProj.name);
+                setNodes(initialNodes);
+                setEdges([]);
+                setScreen(SCREEN.WORKFLOW);
+              }}
+              onOpenProject={(proj) => {
+                if (!user) {
+                  setShowAuthModal(true);
+                  return;
+                }
+                if (proj) {
+                  handleOpenProject(proj);
+                } else {
+                  setScreen(SCREEN.HOME);
+                }
+              }}
+            />
+          </div>
+          {renderAccountViews('light')}
         </div>
-        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
       </div>
     );
   }
@@ -1533,18 +1740,29 @@ function MainApp() {
   if (screen === SCREEN.HOME) {
     return (
       <div className={`theme-${theme}`} style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-        <TitleBar theme={theme} currentProject={currentProject} user={user} license={license} onOpenAuth={() => setShowAuthModal(true)} />
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          <Dashboard
-            theme={theme}
-            onOpenProject={handleOpenProject}
-            onToggleTheme={toggleTheme}
-            user={user}
-            license={license}
-            onOpenAuth={() => setShowAuthModal(true)}
-          />
+        <TitleBar
+          theme={theme}
+          currentProject={currentProject}
+          user={user}
+          license={license}
+          onOpenAuth={() => setShowAuthModal(true)}
+          onOpenProfile={openProfilePage}
+          onOpenSettings={openSettingsPage}
+          onToggleTheme={toggleTheme}
+        />
+        <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            <Dashboard
+              theme={theme}
+              onOpenProject={handleOpenProject}
+              onToggleTheme={toggleTheme}
+              user={user}
+              license={license}
+              onOpenAuth={() => setShowAuthModal(true)}
+            />
+          </div>
+          {renderAccountViews(theme)}
         </div>
-        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
       </div>
     );
   }
@@ -1552,30 +1770,75 @@ function MainApp() {
   // ── Main Workflow Screen
   return (
     <div className={`theme-${theme}`} style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: 'var(--bg-color)', color: 'var(--text-main)', overflow: 'hidden' }}>
-      <TitleBar theme={theme} currentProject={currentProject} user={user} license={license} onOpenAuth={() => setShowAuthModal(true)} />
+      <TitleBar
+        theme={theme}
+        currentProject={currentProject}
+        user={user}
+        license={license}
+        onOpenAuth={() => setShowAuthModal(true)}
+        onOpenProfile={openProfilePage}
+        onOpenSettings={openSettingsPage}
+        onToggleTheme={toggleTheme}
+      />
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {showRecordModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ background: 'var(--bg-color)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '24px', width: '400px', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
             <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', fontWeight: 600 }}>Start Live Recording</h3>
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '13px', marginBottom: '8px', color: 'var(--text-muted)' }}>Enter URL to record:</label>
-              <input
-                type="text"
-                value={recordUrl}
-                onChange={(e) => setRecordUrl(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)', fontSize: '14px', boxSizing: 'border-box' }}
-                autoFocus
-              />
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button
+                type="button"
+                onClick={() => setRecordMode('playwright')}
+                style={{
+                  flex: 1, padding: '8px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600,
+                  border: `1px solid ${recordMode === 'playwright' ? '#3b82f6' : 'var(--border-color)'}`,
+                  background: recordMode === 'playwright' ? 'rgba(59,130,246,0.14)' : 'var(--panel-bg)',
+                  color: 'var(--text-main)'
+                }}
+              >
+                Playwright Browser
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecordMode('extension')}
+                style={{
+                  flex: 1, padding: '8px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600,
+                  border: `1px solid ${recordMode === 'extension' ? '#10b981' : 'var(--border-color)'}`,
+                  background: recordMode === 'extension' ? 'rgba(16,185,129,0.14)' : 'var(--panel-bg)',
+                  color: 'var(--text-main)'
+                }}
+              >
+                Chrome Extension
+              </button>
             </div>
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', fontSize: '13px', marginBottom: '8px', color: 'var(--text-muted)' }}>Session Name:</label>
-              <input
-                type="text"
-                value={recordSessionName}
-                onChange={(e) => setRecordSessionName(e.target.value)}
-                style={{ width: '100%', padding: '10px 12px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)', fontSize: '14px', boxSizing: 'border-box' }}
-              />
-            </div>
+            {recordMode === 'playwright' && (
+              <>
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', marginBottom: '8px', color: 'var(--text-muted)' }}>Enter URL to record:</label>
+                  <input
+                    type="text"
+                    value={recordUrl}
+                    onChange={(e) => setRecordUrl(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)', fontSize: '14px', boxSizing: 'border-box' }}
+                    autoFocus
+                  />
+                </div>
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', marginBottom: '8px', color: 'var(--text-muted)' }}>Session Name:</label>
+                  <input
+                    type="text"
+                    value={recordSessionName}
+                    onChange={(e) => setRecordSessionName(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-main)', fontSize: '14px', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </>
+            )}
+            {recordMode === 'extension' && (
+              <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '18px', lineHeight: 1.5 }}>
+                Records your actions directly inside any open Chrome tab using Hyperflow Observer v6 (coalesced fills, masked passwords, and semantic fingerprints).
+              </p>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
               <button
                 onClick={() => setShowRecordModal(false)}
@@ -1586,7 +1849,7 @@ function MainApp() {
               <button
                 onClick={() => {
                   setShowRecordModal(false);
-                  startRecording(recordUrl, recordSessionName || 'global_session');
+                  startRecording(recordUrl, recordSessionName || 'global_session', recordMode);
                 }}
                 style={{ padding: '8px 16px', background: 'var(--text-main)', border: 'none', borderRadius: '6px', color: 'var(--bg-color)', cursor: 'pointer', fontSize: '13px', fontWeight: 500 }}
               >
@@ -1623,6 +1886,7 @@ function MainApp() {
         user={user}
         license={license}
         onOpenAuth={() => setShowAuthModal(true)}
+        onOpenProfile={openProfilePage}
         onToggleLLMFeed={() => setIsLLMFeedOpen(prev => !prev)}
         isLLMFeedOpen={isLLMFeedOpen}
         llmMessageCount={llmMessages.length}
@@ -1646,6 +1910,11 @@ function MainApp() {
               setCurrentWorkflowFile={setCurrentWorkflowFile}
               currentWorkflowFile={currentWorkflowFile}
               onLoadTemplate={loadTemplate}
+              theme={theme}
+              onSelectNode={(node) => {
+                setSelectedNode(node);
+                setIsRightPanelOpen(true);
+              }}
               activeCodeFile={activeCodeFile}
               onOpenCodeFile={(file) => {
                 setActiveCodeFile(file);
@@ -1733,49 +2002,19 @@ function MainApp() {
               />
             </div>
           ) : activeTab === 'settings' ? (
-            <div style={{ flex: 1, position: 'relative', background: 'var(--bg-color)', color: 'var(--text-main)', padding: '60px 120px', overflowY: 'auto' }}>
-              <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, marginBottom: '8px' }}>
-                  <Settings size={14} /> Workspace
-                </div>
-                <h1 style={{ fontSize: '28px', fontWeight: 600, margin: '0 0 8px 0' }}>Settings</h1>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '0 0 32px 0' }}>A workspace that feels like yours.</p>
-                <hr style={{ borderColor: 'var(--border-color)', margin: '0 0 32px 0' }} />
-
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '24px' }}>General</h3>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 500, marginBottom: '4px' }}>Workflow name</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Your current workflow</div>
-                  </div>
-                  <input value="Research & automate" style={{ background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '8px 12px', color: 'var(--text-main)', fontSize: '13px', width: '250px' }} />
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 500, marginBottom: '4px' }}>Appearance</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Black & white, with soft accents</div>
-                  </div>
-                  <div style={{ display: 'flex', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '4px' }}>
-                    <button style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: theme === 'light' ? 'var(--bg-color)' : 'transparent', border: 'none', borderRadius: '4px', color: 'var(--text-main)', fontSize: '12px', cursor: 'pointer' }}><Sun size={14} /> Light</button>
-                    <button style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: theme === 'dark' ? 'var(--bg-color)' : 'transparent', border: 'none', borderRadius: '4px', color: 'var(--text-main)', fontSize: '12px', cursor: 'pointer' }}><Moon size={14} /> Dark</button>
-                  </div>
-                </div>
-
-                <hr style={{ borderColor: 'var(--border-color)', margin: '0 0 32px 0' }} />
-                <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '24px' }}>Canvas</h3>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 500, marginBottom: '4px' }}>Dot grid</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Show the canvas background</div>
-                  </div>
-                  <div style={{ width: '36px', height: '20px', background: 'var(--text-main)', borderRadius: '10px', position: 'relative' }}>
-                    <div style={{ width: '16px', height: '16px', background: 'var(--bg-color)', borderRadius: '50%', position: 'fixed', top: '2px', right: '2px' }} />
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SettingsView
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              workflowTitle={workflowTitle}
+              setWorkflowTitle={setWorkflowTitle}
+              onBack={() => handleSetActiveTab('files')}
+              onOpenProfile={openProfilePage}
+              onOpenAuth={() => setShowAuthModal(true)}
+              user={user}
+              license={license}
+              isBypassed={isBypassed}
+              initialSection={settingsSection}
+            />
           ) : activeTab === 'extensions' ? (
             <div style={{ flex: 1, position: 'relative', background: 'var(--bg-color)', color: 'var(--text-main)', padding: '60px 120px', overflowY: 'auto' }}>
               <div style={{ maxWidth: '800px', margin: '0 auto' }}>
@@ -2421,6 +2660,8 @@ function MainApp() {
                   setNodes={setNodes}
                   captureNodeId={captureNodeId}
                   setCaptureNodeId={setCaptureNodeId}
+                  agentSteps={agentSteps}
+                  setAgentSteps={setAgentSteps}
                   onClose={() => setSelectedNode(null)}
                 />
               )}
@@ -2473,7 +2714,8 @@ function MainApp() {
         onClose={() => setCodeEditorNode(null)}
         onSave={handleCodeEditorSave}
       />
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      {renderAccountViews(theme)}
+      </div>
     </div>
   );
 }

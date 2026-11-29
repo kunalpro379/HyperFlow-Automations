@@ -38,6 +38,66 @@ class HistorySaveRequest(BaseModel):
     title: Optional[str] = None
 
 
+class BrowserSelectorResolveRequest(BaseModel):
+    query: str
+    snapshot: Dict[str, Any]
+    model: Optional[str] = None
+
+
+class BrowserHealRequest(BaseModel):
+    failedStep: Dict[str, Any]
+    error: str = ""
+    fingerprint: Optional[Dict[str, Any]] = None
+    snapshot: Dict[str, Any]
+    model: Optional[str] = None
+
+
+class BrowserExploreStepRequest(BaseModel):
+    goal: str
+    history: List[Dict[str, Any]] = []
+    snapshot: Dict[str, Any]
+    model: Optional[str] = None
+
+
+class SkillFindRequest(BaseModel):
+    query: str = ""
+    includeRemote: bool = True
+    owner: str = ""
+
+
+class SkillInstallRequest(BaseModel):
+    source: str
+    skillName: str = ""
+
+
+class AdaptRunRequest(BaseModel):
+    mode: str = "parallel"
+    k: int = 1
+    maxTasks: int = 1
+    autoPromote: bool = False
+    task: str = ""
+
+
+class AdaptPromoteRequest(BaseModel):
+    candidateDir: str
+    reason: str = ""
+    notes: str = ""
+
+
+class AdaptRollbackRequest(BaseModel):
+    version: Optional[str] = None
+
+
+class RuntimeConfigUpdateRequest(BaseModel):
+    updates: Dict[str, Any] = {}
+    scope: str = "global"
+
+
+class RosterUpdateRequest(BaseModel):
+    roster: Dict[str, Dict[str, Any]] = {}
+    scope: str = "global"
+
+
 @dataclass
 class AgentEvent:
     type: str
@@ -60,9 +120,10 @@ class HitlAction:
     risk: str = "WORKSPACE_WRITE"
     arguments: Dict[str, Any] = field(default_factory=dict)
     description: str = ""
-    mode: str = "permission"  # "permission" | "true_false" | "options" | "input"
+    mode: str = "permission"
     question: str = ""
     options: List[str] = field(default_factory=list)
+    tool_name: str = ""
     created_at: float = field(default_factory=time.time)
 
     def to_dict(self) -> Dict[str, Any]:

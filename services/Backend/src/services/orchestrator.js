@@ -33,7 +33,7 @@ const ALLOWED_NODE_TYPES = [
   'browser_get_text', 'browser_get_attribute', 'browser_get_html', 'browser_get_title', 'browser_get_url',
   'browser_screenshot', 'browser_pdf',
   'browser_eval', 'browser_cookies', 'browser_set_cookies', 'browser_clear_cookies',
-  'browser_switch_frame', 'browser_alert', 'browser_use',
+  'browser_switch_frame', 'browser_alert', 'browser_use', 'browser_automation', 'browser_agent',
   // Tools & Excel
   'excel_create_workbook', 'excel_open_workbook', 'excel_save_workbook', 'excel_close_workbook',
   'excel_read_cell', 'excel_write_cell', 'excel_read_range', 'excel_write_range', 'excel_add_sheet', 'excel_delete_sheet',
@@ -256,6 +256,7 @@ async function runWorkflowEngine(reqBody) {
             currentActionAbortController = new AbortController();
             const res = await axios.post(`${PYTHON_BACKEND_URL}/action/execute`, {
               type: node.data.type,
+              nodeId: node.id,
               ...interpolatedData,
               provider: nodeApiKey ? (nodeApiKey.startsWith('nvapi-') ? 'nvidia' : (nodeApiKey.startsWith('gsk_') ? 'groq' : (nodeApiKey.startsWith('AIza') ? 'gemini' : nodeProvider))) : nodeProvider,
               apiKey: nodeApiKey,

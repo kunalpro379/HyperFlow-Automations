@@ -91,7 +91,7 @@ router.post('/trigger', async (req, res) => {
               'browser_element_exists', 'browser_count_elements', 'browser_hover', 'browser_scroll', 'browser_scroll_to', 'browser_drag_drop',
               'browser_screenshot', 'browser_execute_js', 'browser_page_info', 'browser_submit_form',
               'browser_handle_dialog', 'browser_highlight', 'browser_intercept_request', 'browser_set_viewport', 'browser_emulate_device',
-              'browser_get_cookies', 'browser_set_cookie', 'browser_clear_cookies', 'browser_close',
+              'browser_get_cookies', 'browser_set_cookie', 'browser_clear_cookies', 'browser_close', 'browser_automation',
               'util_get_datetime', 'util_format_datetime', 'util_time_math', 'ds_extract_json', 'ds_merge_objects', 'ds_filter_list',
               'logic_if_else', 'logic_regex_match', 'logic_loop_array'
             ].includes(node.data.type) || node.data.type.startsWith('win_') || node.data.type.startsWith('excel_') || node.data.type.startsWith('ds_') || node.data.type.startsWith('logic_')) {

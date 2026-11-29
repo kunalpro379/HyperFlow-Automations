@@ -1,111 +1,131 @@
 """
-Agentic Browser Executor
-Runs autonomous browser tasks via browser-use with dynamically resolved LLMs.
+Agentic Browser Executor — Powered by Single Base HarnessAgent + BrowserOptimization Engine.
+Replaces standalone LLM/browser-use loops with:
+  Playwright/Extension E1..En Snapshot -> HarnessAgent Step Plan -> Deterministic Validation & Codegen
 """
-import asyncio
-import concurrent.futures
 import json
 import logging
-from typing import Any, Dict
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
 
-from ..llm.resolver import LLMResolver
+_REPO_ROOT = str(Path(__file__).resolve().parents[5])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from engine.BrowserAutomation import optimization_service  # noqa: E402
+from engine.BrowserAutomation.context import DOMFilter, ElementRegistry  # noqa: E402
+from engine.BrowserAutomation.selectors import SelectorOptimizer  # noqa: E402
+from actions.BrowserAutomation.providers.playwright.session_manager import run_on_session  # noqa: E402
+from actions.BrowserAutomation.codegen.playwright_generator import SessionCodeRecorder  # noqa: E402
 
 logger = logging.getLogger("AgenticBrowserExecutor")
 
 
-def _run_coroutine(coro):
-    """Safely runs an async coroutine across sync and async contexts."""
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        loop = None
-
-    if loop and loop.is_running():
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, coro).result()
-    return asyncio.run(coro)
-
-
 class AgenticBrowserExecutor:
-    """
-    Executes high-level agentic browsing tasks using LLMs and computer-use / DOM agents.
-    """
+    """Executes autonomous browsing goals via HarnessAgents + deterministic Playwright execution."""
 
     def __init__(self):
-        self.llm_resolver = LLMResolver()
-
-    def _extract_task(self, payload: Dict[str, Any]) -> str:
-        task = payload.get("task") or payload.get("prompt") or ""
-        if not task and "inputContext" in payload:
-            ctx = payload.get("inputContext", {})
-            if ctx:
-                last_val = list(ctx.values())[-1]
-                if isinstance(last_val, str):
-                    task = last_val
-                elif isinstance(last_val, dict):
-                    task = json.dumps(last_val)
-        return task
+        self.recorder = SessionCodeRecorder()
 
     @staticmethod
-    def _as_bool(value: Any, default: bool) -> bool:
-        if isinstance(value, str):
-            return value.lower() in ("true", "1", "yes")
-        return default if value is None else bool(value)
+    def _extract_task(payload: Dict[str, Any]) -> str:
+        task = payload.get("task") or payload.get("prompt") or ""
+        if not task and "inputContext" in payload:
+            ctx = payload.get("inputContext") or {}
+            if ctx:
+                last_val = list(ctx.values())[-1]
+                task = last_val if isinstance(last_val, str) else json.dumps(last_val)
+        return task.strip()
 
     def execute(self, node_data: Dict[str, Any]) -> Dict[str, Any]:
         payload = node_data.get("params", node_data)
-        task = self._extract_task(payload)
-
-        if not task:
+        goal = self._extract_task(payload)
+        if not goal:
             return {"success": False, "error": "Task description is required for Agentic Browser."}
 
-        headless = self._as_bool(payload.get("headless"), False)
-        use_vision = self._as_bool(payload.get("useVision", True), True)
-        max_steps = int(payload.get("maxSteps", 25))
+        session_id = payload.get("sessionId") or "global_session"
+        max_steps = int(payload.get("maxSteps", 12))
+        model_name = payload.get("model") or payload.get("upstreamModel")
+        start_url = payload.get("url") or ""
+
+        opts = {
+            "_channel": payload.get("channel") or "chrome",
+            "_user_data_dir": payload.get("userDataDir") or "",
+            "_headless": payload.get("headless", None),
+            "_open_devtools": bool(payload.get("openDevtools", False)),
+        }
+
+        async def _explore(page, _data):
+            if start_url:
+                u = start_url if start_url.startswith(("http://", "https://")) else f"https://{start_url}"
+                await page.goto(u, wait_until="domcontentloaded")
+                self.recorder.record_step(session_id, {"type": "browser_navigate", "url": u, "label": f"Go to {u}"})
+
+            history: List[Dict[str, Any]] = []
+            for step_num in range(1, max_steps + 1):
+                snapshot = await DOMFilter.extract_from_playwright(page, query=goal, max_elements=20)
+                registry = ElementRegistry(snapshot)
+                compact_ctx = registry.to_llm_payload(max_elements=20)
+
+                decision = optimization_service.harness.explore_step(
+                    goal=goal,
+                    history=history,
+                    compact_registry=compact_ctx,
+                    model=model_name,
+                )
+                if not decision.get("success", True) and decision.get("error"):
+                    return {"success": False, "error": decision["error"], "steps": history}
+
+                if decision.get("done"):
+                    return {
+                        "success": True,
+                        "summary": decision.get("final_summary") or decision.get("reasoning") or "Goal completed.",
+                        "steps": history,
+                    }
+
+                action = (decision.get("action") or "click").lower()
+                val = decision.get("value", "")
+                eid = decision.get("element_id")
+
+                if action == "navigate" and val:
+                    u = val if str(val).startswith(("http://", "https://")) else f"https://{val}"
+                    await page.goto(u, wait_until="domcontentloaded")
+                    step_rec = {"type": "browser_navigate", "url": u, "label": f"Go to {u}"}
+                    self.recorder.record_step(session_id, step_rec)
+                    history.append({"step": step_num, **step_rec})
+                    continue
+
+                # Base Agent chose content eid only; Python owns selector generation & optimization
+                candidates = registry.resolve_candidate_selectors(eid, preferred_strategy=None)
+                valid = await SelectorOptimizer.validate_on_playwright(page, candidates, timeout_ms=5000)
+                if not valid:
+                    history.append({"step": step_num, "action": action, "eid": eid, "error": "Element not found"})
+                    continue
+
+                sel = valid["selector"]
+                if action in ("fill", "type"):
+                    await page.locator(sel).first.fill(str(val))
+                    step_rec = {"type": "browser_fill", "selector": sel, "value": str(val), "label": f"Fill {eid}"}
+                elif action == "select":
+                    await page.locator(sel).first.select_option(str(val))
+                    step_rec = {"type": "browser_dropdown", "selector": sel, "value": str(val), "label": f"Select {eid}"}
+                else:
+                    await page.locator(sel).first.click()
+                    await page.wait_for_timeout(500)
+                    step_rec = {"type": "browser_click", "selector": sel, "label": f"Click {eid}"}
+
+                self.recorder.record_step(session_id, step_rec)
+                history.append({"step": step_num, **step_rec})
+
+            return {"success": True, "summary": f"Completed {len(history)} exploration steps.", "steps": history}
 
         try:
-            result = _run_coroutine(
-                self._run_agent(task, payload, headless, use_vision, max_steps))
-            return {"success": True, "output": result}
-        except Exception as e:
-            logger.error(f"Error in Agentic Browser: {e}", exc_info=True)
-            return {"success": False, "error": str(e)}
-
-    async def _run_agent(
-        self,
-        task: str,
-        payload: Dict[str, Any],
-        headless: bool,
-        use_vision: bool,
-        max_steps: int
-    ) -> str:
-        try:
-            llm, is_gemini = self.llm_resolver.resolve(payload)
-        except Exception as e:
-            return f"Error setting up LLM for browser agent: {e}"
-
-        try:
-            from browser_use import Agent, BrowserProfile, BrowserSession
-        except ImportError:
-            return "Error: browser-use package is required for Agentic Browser. (pip install browser-use)"
-
-        profile = BrowserProfile(headless=headless)
-        session = BrowserSession(browser_profile=profile)
-
-        agent = Agent(
-            task=task,
-            llm=llm,
-            browser_session=session,
-            use_vision=False if is_gemini else use_vision,
-            max_steps=max_steps
-        )
-
-        history = await agent.run()
-
-        try:
-            final_res = history.final_result()
-            if final_res:
-                return final_res
-            return str(history)
-        except AttributeError:
-            return str(history)
+            outcome = run_on_session(session_id, _explore, payload, **opts)
+            script = self.recorder.get_session_script(session_id, is_async=True)
+            if isinstance(outcome, dict):
+                outcome["session_script"] = script
+            return {"success": bool(outcome.get("success", True)), "output": outcome, "session_script": script}
+        except Exception as exc:
+            logger.error(f"AgenticBrowser execution failed: {exc}", exc_info=True)
+            return {"success": False, "error": str(exc)}

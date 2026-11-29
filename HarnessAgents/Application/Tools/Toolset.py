@@ -7,6 +7,7 @@ from .Registry import ToolRegistry
 from .SearchTools import register_search_tools
 from .ShellTool import register_shell_tools
 from .VerificationTools import register_verification_tools
+from .WebTools import register_web_tools
 from Application.Planning.Plan import update_plan
 from Application.HITL.Permission import Risk
 
@@ -14,6 +15,7 @@ _PRESETS = {
     "full": [
         "read_file", "list_dir", "write_file", "edit_file", "apply_patch",
         "search", "find_files", "find_symbol", "repo_map",
+        "web_search", "fetch_url",
         "run_command", "run_tests", "run_linter", "run_typecheck", "build",
         "update_plan",
         "git_status", "git_diff", "git_log", "checkpoint", "revert_to_checkpoint",
@@ -26,6 +28,7 @@ _ALL_REGISTRARS = [
     register_filesystem_tools,
     register_edit_tools,
     register_search_tools,
+    register_web_tools,
     register_shell_tools,
     register_verification_tools,
     register_git_tools,

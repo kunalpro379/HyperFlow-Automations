@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import {
   Settings, Globe, Sparkles, MessageSquare, Key, Activity,
@@ -7,8 +7,9 @@ import {
   Copy, Crosshair, Upload, Hash, Cookie, Wifi, Move, Maximize,
   ArrowLeft, ArrowRight, RefreshCw, Target, CheckSquare, List,
   Trash2, Maximize2, Minimize2, Terminal, Layers, Box, PenTool, Bot, Database,
-  MemoryStick, Scissors, Zap, Server, GitBranch, Play, Clock, Network, UserCheck, Award, X
+  MemoryStick, Scissors, Zap, Server, GitBranch, Play, Clock, Network, UserCheck, Award, X, XCircle
 } from 'lucide-react';
+import HarnessMiniChat from './HarnessMiniChat';
 
 // ── Base styles ───────────────────────────────────────────────────────────────
 
@@ -87,7 +88,7 @@ function PickerButton({ onPicked, nodeId }) {
     es.addEventListener('element_picked', (e) => {
       const d = JSON.parse(e.data);
       if (!nodeId || d.nodeId === nodeId || !d.nodeId) {
-        onPicked(d.selector, d.label);
+        onPicked(d.selector, d.label, d);
         setSt('done');
         setMsg('');
         es.close(); sseRef.current = null;
@@ -122,13 +123,13 @@ function PickerButton({ onPicked, nodeId }) {
   };
 
   if (st === 'error') return (
-    <span style={{ fontSize: '10.5px', color: '#6b7280', fontWeight: 500, flexShrink: 0 }}>{msg}</span>
+    <span style={{ fontSize: '10.5px', color: '#71717a', fontWeight: 500, flexShrink: 0 }}>{msg}</span>
   );
 
   if (st === 'pending') return (
     <button onClick={cancel} style={{
-      padding: '4px 9px', background: '#3b82f6', border: 'none',
-      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#fff',
+      padding: '4px 9px', background: '#09090b', border: '1px solid #09090b',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#ffffff',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0
     }}>
       <Loader size={10} style={{ animation: 'sp 1s linear infinite' }} />
@@ -138,8 +139,8 @@ function PickerButton({ onPicked, nodeId }) {
 
   if (st === 'active') return (
     <button onClick={cancel} style={{
-      padding: '4px 9px', background: '#3b82f6', border: 'none',
-      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#fff',
+      padding: '4px 9px', background: '#09090b', border: '1px solid #09090b',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#ffffff',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0
     }}>
       <Loader size={10} style={{ animation: 'sp 1s linear infinite' }} />
@@ -148,35 +149,267 @@ function PickerButton({ onPicked, nodeId }) {
   );
 
   if (st === 'done') return (
-    <span style={{ fontSize: '11px', fontWeight: 600, color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+    <span style={{ fontSize: '11px', fontWeight: 600, color: '#09090b', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
       <CheckCircle size={11} /> Captured
     </span>
   );
 
   return (
     <button onClick={start} style={{
-      padding: '4px 9px', background: 'var(--border-color)', border: 'none',
-      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: 'var(--text-main)',
+      padding: '4px 9px', background: '#09090b', border: '1px solid #09090b',
+      borderRadius: 0, fontSize: '11px', fontWeight: 600, color: '#ffffff',
       cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
       flexShrink: 0, whiteSpace: 'nowrap'
     }}>
-      <Crosshair size={10} /> Pick
+      <Crosshair size={10} /> Pick Element
     </button>
   );
 }
 
-// ── Selector Field ────────────────────────────────────────────────────────────
+// ── Selector Field (Pick + Live Test + NL-to-Selector via Base Harness) ─────
 
-function SelField({ label, name, value, onChange, ph = '#my-btn, .submit, input[name="q"]', nodeId }) {
+function SelField({ label, name, value, onChange, ph = '#my-btn, .submit, input[name="q"]', nodeId, onMeta }) {
   const [lbl2, setLbl2] = useState('');
+  const [nlQuery, setNlQuery] = useState('');
+  const [nlOpen, setNlOpen] = useState(false);
+  const [nlBusy, setNlBusy] = useState(false);
+  const [testInfo, setTestInfo] = useState('');
+
+  const handleTest = async () => {
+    if (!value) return;
+    setTestInfo('Testing...');
+    try {
+      const res = await fetch('http://localhost:3000/api/browser/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: 'TEST_SELECTOR', params: { selector: value } })
+      });
+      const d = await res.json();
+      if (d.error) {
+        setTestInfo(`Error: ${d.error}`);
+      } else {
+        setTestInfo(`${d.count || 0} match(es) • visible=${!!d.visible}`);
+      }
+    } catch {
+      setTestInfo('Bridge :3000 unreachable');
+    }
+  };
+
+  const handleNlResolve = async () => {
+    if (!nlQuery.trim() || nlBusy) return;
+    setNlBusy(true);
+    setTestInfo('Resolving via Base Harness Agent...');
+    try {
+      const res = await fetch('http://localhost:3000/api/browser/query-to-selector', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: nlQuery.trim() })
+      });
+      const d = await res.json();
+      if (d.success && d.selector) {
+        onChange({ target: { name, value: d.selector } });
+        setLbl2(`${d.label || nlQuery} (${d.strategy || 'ai'} • ${d.score || 90})`);
+        setTestInfo(d.validated ? 'Verified unique & visible on live tab' : 'Resolved (verify on tab)');
+        if (onMeta) {
+          onMeta({
+            candidates: d.candidates || [],
+            selectorStrategy: d.strategy || 'ai',
+          });
+        }
+        setNlOpen(false);
+      } else {
+        setTestInfo(d.error || 'Could not resolve selector');
+      }
+    } catch {
+      setTestInfo('Server :3000/:8000 unreachable');
+    } finally {
+      setNlBusy(false);
+    }
+  };
+
   return (
     <div style={S.fld}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
         <label style={S.lbl}><MousePointer size={10} /> {label}</label>
-        <PickerButton nodeId={nodeId} onPicked={(sel, el) => { setLbl2(el || ''); onChange({ target: { name, value: sel } }); }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <button
+            type="button"
+            onClick={() => setNlOpen(!nlOpen)}
+            title="Find element via E1..En reference tree (Base Agent picks content; Python optimizes selector)"
+            style={{
+              padding: '4px 8px', background: nlOpen ? '#09090b' : '#ffffff', border: '1px solid #09090b',
+              borderRadius: 0, fontSize: '10.5px', fontWeight: 600, color: nlOpen ? '#ffffff' : '#09090b',
+              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px'
+            }}
+          >
+            <Sparkles size={10} /> AI
+          </button>
+          <button
+            type="button"
+            onClick={handleTest}
+            title="Test & highlight selector in active Chrome tab"
+            style={{
+              padding: '4px 8px', background: '#ffffff', border: '1px solid #d4d4d8',
+              borderRadius: 0, fontSize: '10.5px', fontWeight: 600, color: '#09090b',
+              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px'
+            }}
+          >
+            <Target size={10} /> Test
+          </button>
+          <PickerButton
+            nodeId={nodeId}
+            onPicked={(sel, el, full) => {
+              const strat = full?.optimized?.strategy ? ` (${full.optimized.strategy} • ${full.optimized.score})` : '';
+              setLbl2((el || '') + strat);
+              onChange({ target: { name, value: sel } });
+              if (onMeta && full) {
+                onMeta({
+                  candidates: full.candidates || [],
+                  fingerprint: full.fingerprint || full.metadata || null,
+                  selectorStrategy: full.optimized?.strategy || '',
+                });
+              }
+            }}
+          />
+        </div>
       </div>
+
+      {nlOpen && (
+        <div style={{ display: 'flex', gap: '4px', marginBottom: '2px' }}>
+          <input
+            type="text"
+            value={nlQuery}
+            onChange={(e) => setNlQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleNlResolve()}
+            placeholder="e.g. Submit Invoice button"
+            style={{ ...S.inp, flex: 1, fontSize: '11.5px', padding: '5px 8px' }}
+          />
+          <button
+            type="button"
+            onClick={handleNlResolve}
+            disabled={nlBusy}
+            style={{
+              padding: '0 10px', background: '#09090b', border: '1px solid #09090b', color: '#ffffff',
+              borderRadius: 0, fontSize: '11px', fontWeight: 600, cursor: 'pointer', flexShrink: 0
+            }}
+          >
+            {nlBusy ? '...' : 'Find'}
+          </button>
+        </div>
+      )}
+
       <input type="text" name={name} value={value} onChange={onChange} placeholder={ph} style={S.inp} />
-      {lbl2 && <span style={{ fontSize: '10.5px', color: '#374151', fontWeight: 500 }}>Picked: "{lbl2}"</span>}
+      {lbl2 && <span style={{ fontSize: '10.5px', color: '#09090b', fontWeight: 600 }}>Picked: &quot;{lbl2}&quot;</span>}
+      {testInfo && <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>{testInfo}</span>}
+    </div>
+  );
+}
+
+// ── AI Prompt Resolver Preview (browser_automation node) ─────────────────────
+
+function AIResolveBox({ prompt, action, tabId, onPin }) {
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState(null);
+
+  const resolve = async () => {
+    if (!prompt || !prompt.trim() || busy) return;
+    setBusy(true);
+    setInfo({ state: 'loading', text: 'Resolving via Base Harness Agent…' });
+    try {
+      const tid = parseInt(tabId, 10);
+      const res = await fetch('http://localhost:3000/api/browser/query-to-selector', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: prompt.trim(),
+          actionFilter: action && action !== 'auto' ? action : '',
+          ...(Number.isFinite(tid) ? { tabId: tid } : {})
+        })
+      });
+      const d = await res.json();
+      if (d.success && d.selector) {
+        setInfo({
+          state: 'ok',
+          selector: d.selector,
+          label: d.label || '',
+          strategy: d.strategy || 'ai',
+          score: d.score || '',
+          validated: !!d.validated,
+          reasoning: d.reasoning || ''
+        });
+      } else {
+        setInfo({ state: 'err', text: d.error || 'Could not resolve element from prompt.' });
+      }
+    } catch {
+      setInfo({ state: 'err', text: 'Bridge :3000 / Engine :8000 unreachable.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{
+      border: '1px solid var(--border-color)', background: 'var(--input-bg)',
+      padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <span style={{ ...S.lbl, marginBottom: 0 }}>
+          <Sparkles size={10} /> Agent Resolution Preview
+        </span>
+        <button
+          type="button"
+          onClick={resolve}
+          disabled={busy || !prompt || !prompt.trim()}
+          style={{
+            padding: '4px 10px', background: 'var(--text-main)', border: '1px solid var(--text-main)',
+            color: 'var(--bg-color, #fff)', fontSize: '10.5px', fontWeight: 700,
+            cursor: busy ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
+            opacity: (!prompt || !prompt.trim()) ? 0.4 : 1
+          }}
+        >
+          {busy ? <Loader size={10} style={S.spin} /> : <Search size={10} />}
+          {busy ? 'Resolving…' : 'Preview'}
+        </button>
+      </div>
+
+      {!info && (
+        <span style={S.hint}>
+          Dry-run the prompt against the live tab. The Base Agent picks the element; selector optimization runs in the background engine at execution time.
+        </span>
+      )}
+      {info?.state === 'loading' && <span style={{ ...S.hint, color: 'var(--text-main)', fontWeight: 600 }}>{info.text}</span>}
+      {info?.state === 'err' && <span style={{ fontSize: '11px', color: '#dc2626', fontWeight: 600 }}>{info.text}</span>}
+      {info?.state === 'ok' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span className="badge" style={{ background: 'var(--text-main)', color: 'var(--bg-color, #fff)', border: '1px solid var(--text-main)' }}>{info.strategy}</span>
+            {info.score !== '' && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>score {info.score}</span>}
+            {info.validated
+              ? <span style={{ fontSize: '10px', color: 'var(--text-main)', fontWeight: 700 }}>● verified unique &amp; visible</span>
+              : <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>unverified</span>}
+          </div>
+          <div style={{
+            fontFamily: 'Courier New, monospace', fontSize: '11px', background: 'var(--bg-color, #fff)',
+            border: '1px solid var(--border-color)', padding: '7px 9px',
+            wordBreak: 'break-all', color: 'var(--text-main)'
+          }}>{info.selector}</div>
+          {info.label && <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>→ {info.label}</span>}
+          {info.reasoning && <span style={S.hint}>{info.reasoning}</span>}
+          {onPin && (
+            <button
+              type="button"
+              onClick={() => onPin(info.selector)}
+              style={{
+                alignSelf: 'flex-start', padding: '4px 10px', background: 'transparent',
+                border: '1px solid var(--border-color)', color: 'var(--text-main)',
+                fontSize: '10.5px', fontWeight: 700, cursor: 'pointer'
+              }}
+            >
+              Pin this selector (skip agent next run)
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -237,11 +470,1143 @@ function F({ label, icon: Icon, children }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ── Browser Agent live feed + single unified prompt console ───────────────────
+
+function BrowserAgentSection({ node, d, agentSteps, setNodes, setRightWidth, setAgentSteps, onDeleteNode, onClose }) {
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState('');
+  const [mode, setMode] = useState(d.agentMode || 'live');
+  const [expanded, setExpanded] = useState(false);
+  const chatRef = useRef(null);
+
+  const toggleExpand = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (setRightWidth) {
+      setRightWidth(next ? Math.min(1400, Math.max(920, window.innerWidth - 400)) : 880);
+    }
+  };
+
+  const resetAgent = () => {
+    if (setAgentSteps) setAgentSteps(prev => ({ ...prev, [node.id]: [] }));
+    if (setNodes) {
+      setNodes(ns => ns.map(n => n.id === node.id ? {
+        ...n,
+        data: { ...n.data, prompt: '', actionVars: {} }
+      } : n));
+    }
+    chatRef.current?.reset?.();
+    setRunning(false);
+    setRunError('');
+  };
+
+  const steps = agentSteps?.[node.id] || [];
+  const lastKind = steps.length ? steps[steps.length - 1].kind : null;
+  const isLive = running || lastKind === 'start';
+
+  const runAgentGoal = async (rawGoal) => {
+    const goal = String(rawGoal || d.prompt || '').trim();
+    if (!goal || running) return null;
+    if (setNodes) {
+      setNodes(ns => ns.map(n => n.id === node.id ? {
+        ...n,
+        data: {
+          ...n.data,
+          prompt: goal,
+          agentMode: mode,
+          outputVar: n.data.outputVar || 'browser_result',
+          maxSteps: n.data.maxSteps || '8'
+        }
+      } : n));
+    }
+    setRunning(true);
+    setRunError('');
+    try {
+      const tid = parseInt(d.tabId, 10);
+      const res = await fetch('http://localhost:3000/api/browser/agent-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: goal,
+          nodeId: node.id,
+          mode,
+          maxSteps: parseInt(d.maxSteps, 10) || 12,
+          ...(Number.isFinite(tid) ? { tabId: tid } : {})
+        })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        const errText = data.error || 'Agent run failed.';
+        setRunError(errText);
+        return { error: errText };
+      }
+      return { summary: data.summary || `Completed ${(data.steps || []).length} step(s).` };
+    } catch {
+      const errText = 'Engine unreachable — start backend (:3000) and Core (:8000).';
+      setRunError(errText);
+      return { error: errText };
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const ACTION_LABEL = {
+    click: 'Click', fill: 'Fill', clear_fill: 'Clear & Fill', select: 'Select',
+    check: 'Check', uncheck: 'Uncheck', hover: 'Hover', extract_text: 'Extract',
+    navigate: 'Navigate', scroll: 'Scroll', wait: 'Wait', wait_visible: 'Wait',
+    press: 'Press', double_click: 'Double Click', right_click: 'Right Click'
+  };
+
+  const actionSteps = steps.filter(s => s.kind === 'step');
+  const actionVars = d.actionVars || {};
+  const setActionVar = (step, field, val) => {
+    if (!setNodes) return;
+    setNodes(ns => ns.map(n => n.id === node.id ? {
+      ...n,
+      data: {
+        ...n.data,
+        actionVars: {
+          ...(n.data.actionVars || {}),
+          [step]: { ...(n.data.actionVars?.[step] || {}), [field]: val }
+        }
+      }
+    } : n));
+  };
+  const varInputStyle = {
+    flex: 1, minWidth: 0, fontSize: '9.5px', fontFamily: 'inherit', borderRadius: 0,
+    border: '1px solid #e4e4e7', padding: '4px 7px',
+    outline: 'none', color: '#09090b', background: '#fafafa'
+  };
+
+  return (
+    <div style={{
+      background: '#ffffff',
+      display: 'flex', flexDirection: 'column',
+      flex: 1, height: '100%', minHeight: 0, width: '100%',
+      borderRadius: 0
+    }}>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: '8px',
+        padding: '10px 14px', borderBottom: '1px solid #e4e4e7',
+        background: '#ffffff', flexShrink: 0
+      }}>
+        <div style={{
+          width: 26, height: 26, background: '#09090b', borderRadius: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+        }}>
+          <Bot size={14} color="#ffffff" />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#09090b', letterSpacing: '-0.01em' }}>Browser Agent</div>
+          <div style={{ fontSize: '10px', color: '#71717a' }}>
+            {mode === 'finetune'
+              ? 'Finetune · Reference Tree AI + Python Background Selector Optimizer'
+              : 'Live · Reference Tree LLM Execution'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={toggleExpand}
+          title={expanded ? 'Collapse panel' : 'Expand to full space'}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
+            padding: '5px 9px', fontSize: '10px', fontWeight: 600,
+            border: '1px solid #d4d4d8', background: '#ffffff',
+            color: '#09090b', cursor: 'pointer'
+          }}
+        >
+          {expanded ? <ArrowLeft size={11} /> : <Maximize2 size={11} />}
+          {expanded ? 'Back' : 'Expand'}
+        </button>
+        <button
+          type="button"
+          onClick={resetAgent}
+          title="Reset all actions, chat & variables"
+          style={{
+            display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
+            padding: '5px 9px', fontSize: '10px', fontWeight: 600,
+            border: '1px solid #d4d4d8', background: '#ffffff',
+            color: '#09090b', cursor: 'pointer'
+          }}
+        >
+          <RefreshCw size={11} />
+          Reset
+        </button>
+        <div style={{ display: 'flex', border: '1px solid #09090b', borderRadius: 0 }}>
+          {[['live', 'Live'], ['finetune', 'Finetune']].map(([m, lbl]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                if (setNodes) setNodes(ns => ns.map(n => n.id === node.id ? { ...n, data: { ...n.data, agentMode: m } } : n));
+              }}
+              style={{
+                padding: '4px 10px', fontSize: '10px', fontWeight: 700, borderRadius: 0,
+                border: 'none', cursor: 'pointer', letterSpacing: '0.03em',
+                background: mode === m ? '#09090b' : '#ffffff',
+                color: mode === m ? '#ffffff' : '#71717a'
+              }}
+            >{lbl}</button>
+          ))}
+        </div>
+        {isLive && (
+          <span style={{
+            display: 'flex', alignItems: 'center', gap: '5px', borderRadius: 0,
+            fontSize: '10px', fontWeight: 700, color: '#09090b',
+            background: '#ffffff', border: '1px solid #09090b',
+            padding: '3px 8px', letterSpacing: '0.04em'
+          }}>
+            <span style={{ width: 6, height: 6, borderRadius: 0, background: '#09090b' }} />
+            LIVE
+          </span>
+        )}
+        {onDeleteNode && (
+          <button
+            type="button"
+            title="Delete Node"
+            onClick={onDeleteNode}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a', padding: '4px', display: 'flex' }}
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
+        {onClose && (
+          <button
+            type="button"
+            title="Close Sidebar"
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a', padding: '4px', display: 'flex' }}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {runError && (
+        <div style={{
+          padding: '6px 14px', borderBottom: '1px solid #e4e4e7', background: '#fafafa',
+          fontSize: '11px', color: '#09090b', fontWeight: 600, flexShrink: 0
+        }}>
+          {runError}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.15fr) minmax(0,1fr)', flex: 1, minHeight: 0 }}>
+        <div style={{ borderRight: '1px solid #e4e4e7', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa' }}>
+          <HarnessMiniChat
+            ref={chatRef}
+            nodeId={node.id}
+            goal={d.prompt || ''}
+            mode={mode}
+            running={running}
+            onRunGoal={runAgentGoal}
+          />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#ffffff' }}>
+          <div style={{
+            padding: '7px 14px', fontSize: '9.5px', fontWeight: 700,
+            letterSpacing: '0.08em', color: '#71717a',
+            borderBottom: '1px solid #e4e4e7',
+            display: 'flex', justifyContent: 'space-between', flexShrink: 0
+          }}>
+            <span>ACTIONS</span>
+            <span style={{ color: '#09090b' }}>{actionSteps.length}</span>
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', minHeight: 0 }}>
+            {actionSteps.length === 0 && (
+              <div style={{ color: '#a1a1aa', fontSize: '11px', textAlign: 'center', paddingTop: '46px' }}>
+                No actions recorded yet
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              {actionSteps.map((s, i) => {
+                const ok = s.ok !== false;
+                return (
+                  <div key={i} style={{
+                    border: `1px solid ${ok ? '#e4e4e7' : '#09090b'}`,
+                    background: '#ffffff', borderRadius: 0,
+                    padding: '8px 10px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <span style={{
+                        width: 18, height: 18, flexShrink: 0, borderRadius: 0,
+                        background: ok ? '#09090b' : '#ffffff',
+                        border: '1px solid #09090b',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}>
+                        {ok
+                          ? <CheckCircle size={11} color="#ffffff" />
+                          : <XCircle size={11} color="#09090b" />}
+                      </span>
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: '#a1a1aa', width: 18 }}>#{s.step}</span>
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#09090b', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ACTION_LABEL[s.action] || s.action}
+                      </span>
+                      {s.eid && (
+                        <code style={{ fontSize: '9.5px', background: '#fafafa', border: '1px solid #e4e4e7', borderRadius: 0, padding: '1px 6px', color: '#09090b', flexShrink: 0 }}>
+                          {s.eid}
+                        </code>
+                      )}
+                    </div>
+                    {(s.selector || s.value || s.text || s.error || s.page_url) && (
+                      <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        {s.selector && <span style={{ fontSize: '9.5px', color: '#52525b', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.selector}</span>}
+                        {s.value && <span style={{ fontSize: '9.5px', color: '#52525b' }}>value: <b>{String(s.value).slice(0, 60)}</b></span>}
+                        {s.text && <span style={{ fontSize: '9.5px', color: '#09090b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(s.text).slice(0, 90)}</span>}
+                        {s.error && <span style={{ fontSize: '9.5px', color: '#09090b', fontWeight: 700 }}>Error: {String(s.error).slice(0, 120)}</span>}
+                        {s.page_url && <span style={{ fontSize: '9px', color: '#a1a1aa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.page_url}</span>}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '7px' }}>
+                      <input
+                        value={actionVars[s.step]?.in || ''}
+                        onChange={e => setActionVar(s.step, 'in', e.target.value)}
+                        placeholder="in var"
+                        title="Input variable this action reads"
+                        style={varInputStyle}
+                      />
+                      <input
+                        value={actionVars[s.step]?.out || ''}
+                        onChange={e => setActionVar(s.step, 'out', e.target.value)}
+                        placeholder={`out var -> [${actionVars[s.step]?.out || `step_${s.step}_result`}]`}
+                        title="Output variable other nodes can read"
+                        style={varInputStyle}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── Browser Automation 2-Sidebar Connected Studio (Action Builder | Action Space) ──
+
+function BrowserAutomationSection({ node, d, setNodes, setRightWidth, width, onDeleteNode, onClose }) {
+  const [mode, setMode] = useState(d.agentMode || 'finetune');
+  const [expanded, setExpanded] = useState(false);
+  const [rightTab, setRightTab] = useState('actions'); // 'actions' | 'code'
+  const [editingIdx, setEditingIdx] = useState(null);
+
+  const actionsList = Array.isArray(d.actions) ? d.actions : [];
+
+  const [draft, setDraft] = useState({
+    action: d.action && d.action !== 'auto' ? d.action : 'click',
+    prompt: d.prompt || '',
+    selector: d.selector || '',
+    value: d.value || '',
+    tabId: d.tabId || '',
+    inVar: '',
+    outVar: `step_${actionsList.length + 1}_result`,
+    candidates: d.candidates || [],
+    selectorStrategy: d.selectorStrategy || '',
+    eid: ''
+  });
+
+  const [busyAi, setBusyAi] = useState(false);
+  const [busyTest, setBusyTest] = useState(false);
+  const [busyRunAll, setBusyRunAll] = useState(false);
+  const [runningIdx, setRunningIdx] = useState(null);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [optPreview, setOptPreview] = useState(d.optimizedPreview || null);
+  const [stepStates, setStepStates] = useState({});
+
+  useEffect(() => {
+    const onPicked = (ev) => {
+      const detail = ev?.detail;
+      if (!detail || (detail.nodeId && detail.nodeId !== node.id)) return;
+      setDraft(prev => ({
+        ...prev,
+        selector: detail.selector || prev.selector,
+        prompt: prev.prompt || detail.label || '',
+        candidates: detail.candidates || [],
+        selectorStrategy: detail.optimized?.strategy || ''
+      }));
+      setStatusMsg(`Picked "${detail.label || detail.selector}" from Chrome Extension`);
+    };
+    window.addEventListener('hf-browser-automation-picked', onPicked);
+    return () => window.removeEventListener('hf-browser-automation-picked', onPicked);
+  }, [node.id]);
+
+  const toggleExpand = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (setRightWidth) {
+      setRightWidth(next ? Math.min(1400, Math.max(920, window.innerWidth - 400)) : 880);
+    }
+  };
+
+  const resetAll = () => {
+    setOptPreview(null);
+    setStatusMsg('');
+    setStepStates({});
+    setEditingIdx(null);
+    setBusyAi(false);
+    setBusyTest(false);
+    setBusyRunAll(false);
+    setRunningIdx(null);
+    setDraft({
+      action: 'click',
+      prompt: '',
+      selector: '',
+      value: '',
+      tabId: '',
+      inVar: '',
+      outVar: 'step_1_result',
+      candidates: [],
+      selectorStrategy: '',
+      eid: ''
+    });
+    if (setNodes) {
+      setNodes(ns => ns.map(n => n.id === node.id ? {
+        ...n,
+        data: {
+          ...n.data,
+          actions: [],
+          action: 'auto',
+          prompt: '',
+          selector: '',
+          value: '',
+          tabId: '',
+          candidates: [],
+          fingerprint: null,
+          selectorStrategy: '',
+          optimizedPreview: null
+        }
+      } : n));
+    }
+  };
+
+  const saveDraftToNode = (nextActions) => {
+    if (!setNodes) return;
+    setNodes(ns => ns.map(n => n.id === node.id ? {
+      ...n,
+      data: {
+        ...n.data,
+        actions: nextActions,
+        sessionId: d.sessionId || 'main',
+        agentMode: mode,
+        optimizeInBackground: mode === 'finetune' ? 'true' : 'false'
+      }
+    } : n));
+  };
+
+  const addOrUpdateAction = () => {
+    const hasData = (draft.prompt || '').trim() || (draft.selector || '').trim() || (draft.value || '').trim() || ['go_back', 'go_forward', 'reload', 'scroll', 'screenshot'].includes(draft.action);
+    if (!hasData) {
+      setStatusMsg('Enter a prompt, selector, or value before adding.');
+      return;
+    }
+    const item = {
+      id: editingIdx !== null ? (actionsList[editingIdx]?.id || `act_${Date.now()}`) : `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      action: draft.action || 'click',
+      prompt: (draft.prompt || '').trim(),
+      selector: (draft.selector || '').trim(),
+      value: draft.value || '',
+      tabId: draft.tabId || '',
+      inVar: (draft.inVar || '').trim(),
+      outVar: (draft.outVar || '').trim() || `step_${editingIdx !== null ? editingIdx + 1 : actionsList.length + 1}_result`,
+      candidates: draft.candidates || [],
+      selectorStrategy: draft.selectorStrategy || '',
+      eid: draft.eid || ''
+    };
+    let nextActions;
+    if (editingIdx !== null && actionsList[editingIdx]) {
+      nextActions = actionsList.map((a, idx) => (idx === editingIdx ? item : a));
+      setStatusMsg(`Updated action #${editingIdx + 1} in Action Space`);
+      setEditingIdx(null);
+    } else {
+      nextActions = [...actionsList, item];
+      setStatusMsg(`Added #${nextActions.length} (${item.action}) to Action Space`);
+    }
+    saveDraftToNode(nextActions);
+    setDraft(prev => ({
+      ...prev,
+      prompt: '',
+      selector: '',
+      value: '',
+      inVar: '',
+      outVar: `step_${nextActions.length + 1}_result`,
+      candidates: [],
+      selectorStrategy: '',
+      eid: ''
+    }));
+    setOptPreview(null);
+  };
+
+  const editAction = (idx) => {
+    const item = actionsList[idx];
+    if (!item) return;
+    setEditingIdx(idx);
+    setDraft({
+      action: item.action || 'click',
+      prompt: item.prompt || '',
+      selector: item.selector || '',
+      value: item.value || '',
+      tabId: item.tabId || '',
+      inVar: item.inVar || '',
+      outVar: item.outVar || `step_${idx + 1}_result`,
+      candidates: item.candidates || [],
+      selectorStrategy: item.selectorStrategy || '',
+      eid: item.eid || ''
+    });
+  };
+
+  const removeAction = (idx) => {
+    const nextActions = actionsList.filter((_, i) => i !== idx);
+    saveDraftToNode(nextActions);
+    if (editingIdx === idx) setEditingIdx(null);
+  };
+
+  const moveAction = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= actionsList.length) return;
+    const copy = [...actionsList];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(target, 0, moved);
+    saveDraftToNode(copy);
+  };
+
+  const testElement = async () => {
+    if (!draft.selector.trim() || busyTest) return;
+    setBusyTest(true);
+    setStatusMsg('Testing selector in active Chrome tab...');
+    try {
+      const tid = parseInt(draft.tabId || d.tabId, 10);
+      const res = await fetch('http://localhost:3000/api/browser/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          command: 'TEST_SELECTOR',
+          params: { selector: draft.selector.trim() },
+          ...(Number.isFinite(tid) ? { tabId: tid } : {})
+        })
+      });
+      const out = await res.json();
+      if (out.error) setStatusMsg(`Extension: ${out.error}`);
+      else setStatusMsg(`${out.count || 0} match(es) • visible=${Boolean(out.visible)} • enabled=${Boolean(out.enabled)}`);
+    } catch {
+      setStatusMsg('Extension bridge (:3000) unreachable.');
+    } finally {
+      setBusyTest(false);
+    }
+  };
+
+  const runAiAnalyze = async () => {
+    const promptText = draft.prompt.trim();
+    if (!promptText || busyAi) return;
+    setBusyAi(true);
+    setStatusMsg(mode === 'finetune'
+      ? 'Base Agent scanning E1..En reference tree; Python optimizing selector in background...'
+      : 'Base Agent scanning live E1..En reference tree...');
+    try {
+      const tid = parseInt(draft.tabId || d.tabId, 10);
+      if (mode === 'finetune') {
+        const res = await fetch('http://localhost:3000/api/browser/automation/optimize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: promptText,
+            actionFilter: draft.action && draft.action !== 'auto' ? draft.action : '',
+            mode: 'finetune',
+            ...(Number.isFinite(tid) ? { tabId: tid } : {})
+          })
+        });
+        const job = await res.json();
+        if (!job.success || !job.job_id) {
+          setStatusMsg(job.error || 'Background optimization request failed.');
+          setBusyAi(false);
+          return;
+        }
+        let finalData = null;
+        for (let i = 0; i < 30; i += 1) {
+          await new Promise(r => setTimeout(r, 450));
+          const poll = await fetch(`http://localhost:3000/api/browser/automation/status/${encodeURIComponent(job.job_id)}`);
+          const pData = await poll.json();
+          if (pData.status === 'completed' || pData.status === 'failed') {
+            finalData = pData;
+            break;
+          }
+        }
+        if (finalData && finalData.selector) {
+          setOptPreview(finalData);
+          setDraft(prev => ({
+            ...prev,
+            selector: finalData.selector,
+            candidates: finalData.candidates || [],
+            selectorStrategy: finalData.strategy || 'python-optimized',
+            eid: finalData.eid || ''
+          }));
+          setStatusMsg(`Resolved ${finalData.eid || 'element'} -> ${finalData.strategy || 'python'} (${finalData.score || 90})`);
+        } else {
+          setStatusMsg(finalData?.error || 'Could not resolve element from reference tree.');
+        }
+      } else {
+        const res = await fetch('http://localhost:3000/api/browser/query-to-selector', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: promptText,
+            actionFilter: draft.action && draft.action !== 'auto' ? draft.action : '',
+            ...(Number.isFinite(tid) ? { tabId: tid } : {})
+          })
+        });
+        const out = await res.json();
+        if (out.success && out.selector) {
+          setOptPreview(out);
+          setDraft(prev => ({
+            ...prev,
+            selector: out.selector,
+            candidates: out.candidates || [],
+            selectorStrategy: out.strategy || 'live-ref',
+            eid: out.eid || ''
+          }));
+          setStatusMsg(`Live Ref ${out.eid || 'E1'} resolved (${out.validated ? 'verified' : 'unverified'})`);
+        } else {
+          setStatusMsg(out.error || 'No matching element found in live tab.');
+        }
+      }
+    } catch {
+      setStatusMsg('Bridge :3000 / Engine :8000 unreachable.');
+    } finally {
+      setBusyAi(false);
+    }
+  };
+
+  const runSingleAction = async (item, idx) => {
+    setRunningIdx(idx);
+    try {
+      const tid = parseInt(item.tabId || d.tabId, 10);
+      const res = await fetch('http://localhost:8000/action/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: node.id,
+          type: 'browser_automation',
+          label: item.prompt || item.action,
+          action: item.action || 'auto',
+          prompt: item.prompt || '',
+          selector: item.selector || '',
+          value: item.value || '',
+          sessionId: d.sessionId || 'main',
+          agentMode: mode,
+          optimizeInBackground: mode === 'finetune' ? 'true' : 'false',
+          ...(Number.isFinite(tid) ? { tabId: tid } : {})
+        })
+      });
+      const out = await res.json();
+      setStepStates(prev => ({
+        ...prev,
+        [idx]: {
+          ok: Boolean(out.success),
+          output: out.output || (out.success ? 'Done' : ''),
+          error: out.error || '',
+          selector: out.selector || item.selector
+        }
+      }));
+      if (out.selector && !item.selector) {
+        saveDraftToNode(actionsList.map((a, i) => (i === idx ? { ...a, selector: out.selector } : a)));
+      }
+    } catch {
+      setStepStates(prev => ({ ...prev, [idx]: { ok: false, error: 'Engine :8000 unreachable.' } }));
+    } finally {
+      setRunningIdx(null);
+    }
+  };
+
+  const runAllActions = async () => {
+    if (busyRunAll) return;
+    if (!actionsList.length) {
+      if (!(draft.prompt || '').trim() && !(draft.selector || '').trim()) return;
+      await runSingleAction(draft, 0);
+      return;
+    }
+    setBusyRunAll(true);
+    setStatusMsg(`Running ${actionsList.length} action(s) in ${mode} mode...`);
+    try {
+      const res = await fetch('http://localhost:8000/action/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: node.id,
+          type: 'browser_automation',
+          label: d.label || 'Browser Automation',
+          actions: actionsList,
+          sessionId: d.sessionId || 'main',
+          tabId: d.tabId ? parseInt(d.tabId, 10) : undefined,
+          agentMode: mode,
+          optimizeInBackground: mode === 'finetune' ? 'true' : 'false'
+        })
+      });
+      const out = await res.json();
+      if (Array.isArray(out.steps)) {
+        const nextStates = {};
+        out.steps.forEach((st, i) => {
+          nextStates[i] = { ok: Boolean(st.success), output: st.output || '', error: st.error || '', selector: st.selector || '' };
+        });
+        setStepStates(nextStates);
+      }
+      setStatusMsg(out.success ? (out.output || 'Sequence completed.') : (`Error: ${out.error || 'Sequence failed.'}`));
+    } catch {
+      setStatusMsg('Python Core (:8000) unreachable.');
+    } finally {
+      setBusyRunAll(false);
+    }
+  };
+
+  const generatedPy = [
+    'from playwright.async_api import async_playwright',
+    '',
+    'async def run_actions(page):',
+    ...(actionsList.length
+      ? actionsList.map((a, i) => {
+          const sel = (a.selector || a.prompt || 'body').replace(/"/g, '\\"');
+          const val = (a.value || '').replace(/"/g, '\\"');
+          if (a.action === 'navigate') return `    await page.goto("${val}")  # #${i + 1}`;
+          if (a.action === 'fill' || a.action === 'clear_fill') return `    await page.locator("${sel}").first.fill("${val}")  # #${i + 1}`;
+          if (a.action === 'extract_text') return `    ${a.outVar || `step_${i + 1}_result`} = await page.locator("${sel}").first.inner_text()`;
+          return `    await page.locator("${sel}").first.${a.action === 'hover' ? 'hover' : 'click'}()  # #${i + 1}`;
+        })
+      : ['    pass  # Add actions on the left to build sequence'])
+  ].join('\n');
+
+  const promptLines = Math.max(4, String(draft.prompt || '').split('\n').length);
+
+  return (
+    <div style={{
+      background: '#ffffff', color: '#09090b',
+      display: 'flex', flexDirection: 'column',
+      flex: 1, height: '100%', minHeight: 0, width: '100%', borderRadius: 0
+    }}>
+      {/* Shared Top Studio Header */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: '8px',
+        padding: '10px 14px', borderBottom: '1px solid #e4e4e7',
+        background: '#ffffff', flexShrink: 0
+      }}>
+        <div style={{
+          width: 26, height: 26, background: '#09090b', borderRadius: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+        }}>
+          <Globe size={14} color="#ffffff" />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#09090b' }}>Browser Automation</div>
+          <div style={{ fontSize: '10px', color: '#71717a' }}>
+            {mode === 'finetune'
+              ? 'Finetune · Reference Tree AI + Python Background Selector Optimizer'
+              : 'Live · Reference Tree + Chrome Extension'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={toggleExpand}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
+            padding: '5px 9px', fontSize: '10px', fontWeight: 600,
+            border: '1px solid #d4d4d8', background: '#ffffff', color: '#09090b', cursor: 'pointer'
+          }}
+        >
+          {expanded ? <ArrowLeft size={11} /> : <Maximize2 size={11} />}
+          {expanded ? 'Back' : 'Expand'}
+        </button>
+        <button
+          type="button"
+          onClick={resetAll}
+          title="Reset all queued actions & builder fields"
+          style={{
+            display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
+            padding: '5px 9px', fontSize: '10px', fontWeight: 600,
+            border: '1px solid #d4d4d8', background: '#ffffff', color: '#09090b', cursor: 'pointer'
+          }}
+        >
+          <RefreshCw size={11} />
+          Reset
+        </button>
+        <div style={{ display: 'flex', border: '1px solid #09090b', borderRadius: 0 }}>
+          {[['live', 'Live'], ['finetune', 'Finetune']].map(([m, lbl]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                saveDraftToNode(actionsList);
+              }}
+              style={{
+                padding: '4px 10px', fontSize: '10px', fontWeight: 700, borderRadius: 0,
+                border: 'none', cursor: 'pointer',
+                background: mode === m ? '#09090b' : '#ffffff',
+                color: mode === m ? '#ffffff' : '#71717a'
+              }}
+            >{lbl}</button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={runAllActions}
+          disabled={busyRunAll}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '4px', borderRadius: 0,
+            padding: '5px 12px', fontSize: '10.5px', fontWeight: 700,
+            border: '1px solid #09090b', background: '#09090b', color: '#ffffff',
+            cursor: busyRunAll ? 'wait' : 'pointer'
+          }}
+        >
+          <Play size={10} />
+          {busyRunAll ? 'Running...' : (actionsList.length ? `Run (${actionsList.length})` : 'Run')}
+        </button>
+        {onDeleteNode && (
+          <button type="button" title="Delete Node" onClick={onDeleteNode} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a', padding: '4px', display: 'flex' }}>
+            <Trash2 size={14} />
+          </button>
+        )}
+        {onClose && (
+          <button type="button" title="Close Sidebar" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a', padding: '4px', display: 'flex' }}>
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {/* 2 Connected Sidebars: Left = Action Builder, Right = Action Space */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1fr)', flex: 1, minHeight: 0 }}>
+        {/* LEFT CONNECTED SIDEBAR: ACTION SETTINGS + PROMPT BUILDER */}
+        <div style={{ borderRight: '1px solid #e4e4e7', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#fafafa' }}>
+          <div style={{
+            padding: '7px 14px', fontSize: '9.5px', fontWeight: 700,
+            letterSpacing: '0.08em', color: '#71717a', borderBottom: '1px solid #e4e4e7',
+            background: '#ffffff', display: 'flex', justifyContent: 'space-between', flexShrink: 0
+          }}>
+            <span>{editingIdx !== null ? `EDIT ACTION #${editingIdx + 1}` : 'ACTION BUILDER'}</span>
+            <span style={{ color: '#a1a1aa' }}>NO NEW CANVAS NODES</span>
+          </div>
+
+          <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px', minHeight: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div style={S.fld}>
+                <label style={{ ...S.lbl, color: '#52525b' }}>Action Type</label>
+                <select
+                  value={draft.action}
+                  onChange={e => setDraft(p => ({ ...p, action: e.target.value }))}
+                  style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8' }}
+                >
+                  <option value="auto">Auto (Prompt-Driven)</option>
+                  <optgroup label="Navigation">
+                    <option value="navigate">Navigate to URL</option>
+                    <option value="go_back">Go Back</option>
+                    <option value="go_forward">Go Forward</option>
+                    <option value="reload">Reload Page</option>
+                  </optgroup>
+                  <optgroup label="Mouse &amp; Input">
+                    <option value="click">Click</option>
+                    <option value="double_click">Double Click</option>
+                    <option value="right_click">Right Click</option>
+                    <option value="hover">Hover</option>
+                    <option value="fill">Fill / Type</option>
+                    <option value="clear_fill">Clear &amp; Fill</option>
+                    <option value="select">Select Dropdown</option>
+                    <option value="check">Check</option>
+                    <option value="uncheck">Uncheck</option>
+                  </optgroup>
+                  <optgroup label="Extract &amp; Wait">
+                    <option value="extract_text">Extract Text</option>
+                    <option value="wait_visible">Wait Visible</option>
+                    <option value="scroll">Scroll Page</option>
+                    <option value="screenshot">Screenshot</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div style={S.fld}>
+                <label style={{ ...S.lbl, color: '#52525b' }}>Value / URL</label>
+                <input
+                  type="text"
+                  value={draft.value}
+                  onChange={e => setDraft(p => ({ ...p, value: e.target.value }))}
+                  placeholder="URL, text, or [var]"
+                  style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8' }}
+                />
+              </div>
+            </div>
+
+            {/* Code-style Prompt Textbox */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label style={{ ...S.lbl, color: '#52525b' }}><Code size={10} /> Prompt / Target Description</label>
+                <span style={{ fontSize: '9.5px', color: '#71717a' }}>AI uses reference tree only</span>
+              </div>
+              <div style={{ display: 'flex', border: '1px solid #09090b', background: '#ffffff', minHeight: '96px' }}>
+                <div style={{
+                  width: '28px', padding: '8px 0', background: '#f4f4f5',
+                  borderRight: '1px solid #e4e4e7', textAlign: 'center',
+                  fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '10.5px', lineHeight: '1.55', color: '#a1a1aa'
+                }}>
+                  {Array.from({ length: promptLines }, (_, idx) => <div key={idx}>{idx + 1}</div>)}
+                </div>
+                <textarea
+                  value={draft.prompt}
+                  onChange={e => setDraft(p => ({ ...p, prompt: e.target.value }))}
+                  placeholder={'# Describe what element/action to add...\ne.g. Click the Sign In button'}
+                  style={{
+                    flex: 1, border: 'none', outline: 'none', resize: 'none',
+                    background: '#ffffff', color: '#09090b', padding: '8px 10px',
+                    fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '11.5px', lineHeight: '1.55'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Target Selector + 3 Extension Buttons */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
+                <label style={{ ...S.lbl, color: '#52525b' }}><MousePointer size={10} /> Target Selector</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <PickerButton
+                    nodeId={node.id}
+                    onPicked={(sel, el, full) => {
+                      setDraft(p => ({
+                        ...p,
+                        selector: sel,
+                        prompt: p.prompt || el || '',
+                        candidates: full?.candidates || [],
+                        selectorStrategy: full?.optimized?.strategy || ''
+                      }));
+                      setStatusMsg(`Picked "${el || sel}" from Chrome Extension`);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={testElement}
+                    disabled={busyTest || !draft.selector.trim()}
+                    style={{
+                      padding: '4px 8px', background: '#ffffff', border: '1px solid #d4d4d8',
+                      borderRadius: 0, fontSize: '10.5px', fontWeight: 600, color: '#09090b',
+                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
+                      opacity: !draft.selector.trim() ? 0.45 : 1
+                    }}
+                  >
+                    <Target size={10} /> {busyTest ? 'Testing...' : 'Test Element'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={runAiAnalyze}
+                    disabled={busyAi || !draft.prompt.trim()}
+                    style={{
+                      padding: '4px 9px', background: '#09090b', border: '1px solid #09090b',
+                      borderRadius: 0, fontSize: '10.5px', fontWeight: 600, color: '#ffffff',
+                      cursor: busyAi ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
+                      opacity: !draft.prompt.trim() ? 0.45 : 1
+                    }}
+                  >
+                    <Sparkles size={10} /> {busyAi ? 'Analyzing...' : 'AI'}
+                  </button>
+                </div>
+              </div>
+              <input
+                type="text"
+                value={draft.selector}
+                onChange={e => setDraft(p => ({ ...p, selector: e.target.value }))}
+                placeholder="CSS / role / data-testid selector (auto-filled by Pick or AI)"
+                style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '11px' }}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+              <div style={S.fld}>
+                <label style={{ ...S.lbl, color: '#52525b' }}>Session</label>
+                <input
+                  type="text"
+                  value={d.sessionId || 'main'}
+                  onChange={e => setNodes && setNodes(ns => ns.map(n => n.id === node.id ? { ...n, data: { ...n.data, sessionId: e.target.value } } : n))}
+                  style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '6px 8px', fontSize: '11px' }}
+                />
+              </div>
+              <div style={S.fld}>
+                <label style={{ ...S.lbl, color: '#52525b' }}>In Var</label>
+                <input
+                  type="text"
+                  value={draft.inVar}
+                  onChange={e => setDraft(p => ({ ...p, inVar: e.target.value }))}
+                  placeholder="[var]"
+                  style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '6px 8px', fontSize: '11px' }}
+                />
+              </div>
+              <div style={S.fld}>
+                <label style={{ ...S.lbl, color: '#52525b' }}>Out Var</label>
+                <input
+                  type="text"
+                  value={draft.outVar}
+                  onChange={e => setDraft(p => ({ ...p, outVar: e.target.value }))}
+                  placeholder="step_1_result"
+                  style={{ ...S.inp, background: '#ffffff', borderColor: '#d4d4d8', padding: '6px 8px', fontSize: '11px' }}
+                />
+              </div>
+            </div>
+
+            {(statusMsg || optPreview?.candidates?.length > 0) && (
+              <div style={{ border: '1px solid #e4e4e7', background: '#ffffff', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {statusMsg && (
+                  <div style={{ fontSize: '11px', color: '#09090b', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
+                    {statusMsg}
+                  </div>
+                )}
+                {optPreview?.candidates?.slice(0, 3).map((c, cIdx) => (
+                  <div key={cIdx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', fontSize: '10px', borderTop: '1px solid #f4f4f5', paddingTop: '4px' }}>
+                    <span style={{ fontFamily: 'monospace', color: '#52525b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <b>{c.strategy}</b> ({c.score}): {c.selector}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDraft(p => ({ ...p, selector: c.selector, selectorStrategy: c.strategy }))}
+                      style={{ padding: '2px 6px', background: '#09090b', color: '#ffffff', border: 'none', fontSize: '9.5px', fontWeight: 600, cursor: 'pointer' }}
+                    >Use</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Add / Save Action Bar */}
+          <div style={{ borderTop: '1px solid #e4e4e7', padding: '10px 14px', background: '#ffffff', display: 'flex', gap: '8px', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={addOrUpdateAction}
+              style={{
+                flex: 1, padding: '9px 12px', borderRadius: 0,
+                background: '#09090b', color: '#ffffff', border: '1px solid #09090b',
+                fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
+              }}
+            >
+              {editingIdx !== null ? `Save Changes to #${editingIdx + 1}` : '+ Add Action to Action Space'}
+            </button>
+            {editingIdx !== null && (
+              <button
+                type="button"
+                onClick={() => setEditingIdx(null)}
+                style={{
+                  padding: '9px 12px', borderRadius: 0, background: '#ffffff', color: '#09090b',
+                  border: '1px solid #d4d4d8', fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                }}
+              >Cancel</button>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT CONNECTED SIDEBAR: ACTION SPACE */}
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: '#ffffff' }}>
+          <div style={{
+            padding: '7px 14px', fontSize: '9.5px', fontWeight: 700,
+            letterSpacing: '0.08em', color: '#71717a', borderBottom: '1px solid #e4e4e7',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0
+          }}>
+            <span>ACTIONS ({actionsList.length})</span>
+            <div style={{ display: 'flex', border: '1px solid #e4e4e7' }}>
+              {[['actions', 'List'], ['code', 'Code']].map(([rt, rl]) => (
+                <button
+                  key={rt}
+                  type="button"
+                  onClick={() => setRightTab(rt)}
+                  style={{
+                    padding: '2px 8px', fontSize: '9.5px', fontWeight: 700, border: 'none', cursor: 'pointer',
+                    background: rightTab === rt ? '#09090b' : '#ffffff',
+                    color: rightTab === rt ? '#ffffff' : '#71717a'
+                  }}
+                >{rl}</button>
+              ))}
+            </div>
+          </div>
+
+          {rightTab === 'code' ? (
+            <div style={{ flex: 1, padding: '12px', overflowY: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <pre style={{
+                margin: 0, padding: '10px 12px', background: '#fafafa', border: '1px solid #e4e4e7',
+                fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '11px', color: '#09090b',
+                whiteSpace: 'pre-wrap', lineHeight: 1.55, flex: 1
+              }}>{generatedPy}</pre>
+            </div>
+          ) : (
+            <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', minHeight: 0 }}>
+              {actionsList.length === 0 && (
+                <div style={{ color: '#a1a1aa', fontSize: '11px', textAlign: 'center', paddingTop: '48px', lineHeight: 1.6 }}>
+                  Action Space is empty.<br />
+                  Configure an action on the left or pick/record via the extension,<br />
+                  then click <strong>+ Add Action</strong> — everything stays in this node.
+                </div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                {actionsList.map((act, idx) => {
+                  const st = stepStates[idx];
+                  const isEditing = editingIdx === idx;
+                  const isStepRunning = runningIdx === idx;
+                  return (
+                    <div key={act.id || idx} style={{
+                      border: `1px solid ${isEditing ? '#09090b' : '#e4e4e7'}`,
+                      background: '#ffffff', padding: '8px 10px', borderRadius: 0
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                        <span style={{
+                          width: 18, height: 18, flexShrink: 0,
+                          background: st ? (st.ok ? '#09090b' : '#ffffff') : '#fafafa',
+                          border: '1px solid #09090b',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: '9.5px', fontWeight: 700,
+                          color: st?.ok ? '#ffffff' : '#09090b'
+                        }}>
+                          {st ? (st.ok ? <CheckCircle size={11} color="#ffffff" /> : <XCircle size={11} color="#09090b" />) : (idx + 1)}
+                        </span>
+                        <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#09090b', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {act.action} {act.prompt ? `· ${act.prompt}` : ''}
+                        </span>
+                        {act.eid && (
+                          <code style={{ fontSize: '9.5px', background: '#fafafa', border: '1px solid #e4e4e7', padding: '1px 5px', color: '#09090b' }}>
+                            {act.eid}
+                          </code>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                          <button type="button" onClick={() => moveAction(idx, -1)} title="Move up" style={{ border: '1px solid #e4e4e7', background: '#fff', color: '#52525b', fontSize: '9.5px', padding: '1px 5px', cursor: 'pointer' }}>↑</button>
+                          <button type="button" onClick={() => moveAction(idx, 1)} title="Move down" style={{ border: '1px solid #e4e4e7', background: '#fff', color: '#52525b', fontSize: '9.5px', padding: '1px 5px', cursor: 'pointer' }}>↓</button>
+                          <button type="button" onClick={() => editAction(idx)} style={{ border: '1px solid #d4d4d8', background: '#fff', color: '#09090b', fontSize: '9.5px', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}>Edit</button>
+                          <button type="button" onClick={() => runSingleAction(act, idx)} disabled={isStepRunning} style={{ border: '1px solid #09090b', background: '#09090b', color: '#fff', fontSize: '9.5px', fontWeight: 600, padding: '2px 6px', cursor: 'pointer' }}>
+                            {isStepRunning ? '...' : 'Run'}
+                          </button>
+                          <button type="button" onClick={() => removeAction(idx)} title="Remove action" style={{ border: 'none', background: 'transparent', color: '#71717a', cursor: 'pointer', padding: '2px', display: 'flex' }}>
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                      {(act.selector || act.value || act.outVar || st?.output || st?.error) && (
+                        <div style={{ marginTop: '5px', display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '10px', color: '#52525b' }}>
+                          {act.selector && <span style={{ fontFamily: 'ui-monospace, Menlo, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{act.selector}</span>}
+                          {act.value && <span>value: <b>{String(act.value).slice(0, 60)}</b></span>}
+                          <span style={{ color: '#a1a1aa' }}>
+                            {act.inVar ? `${act.inVar} -> ` : ''}[{act.outVar || `step_${idx + 1}_result`}]
+                          </span>
+                          {st?.output && <span style={{ color: '#09090b' }}>{String(st.output).slice(0, 120)}</span>}
+                          {st?.error && <span style={{ color: '#09090b', fontWeight: 700 }}>Error: {String(st.error).slice(0, 120)}</span>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Main Panel
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function PropertiesPanel(props) { 
-  const { selectedNodeId, nodes, setNodes, width, onClose } = props;
+export default function PropertiesPanel(props) {
+  const { selectedNodeId, nodes, setNodes, width, onClose, agentSteps } = props;
   const [tab, setTab] = useState('config');
   const [openWindows, setOpenWindows] = useState([]);
   const [loadingWindows, setLoadingWindows] = useState(false);
@@ -260,6 +1625,14 @@ export default function PropertiesPanel(props) {
 
   const node = nodes?.find(n => n.id === selectedNodeId);
 
+  useEffect(() => {
+    if (!props.setRightWidth || !width) return;
+    const ntype = node?.data?.type;
+    if ((ntype === 'browser_agent' || ntype === 'browser_automation') && width < 880) {
+      props.setRightWidth(880);
+    }
+  }, [node?.id, node?.data?.type, width]);
+
   if (!node) return null;
 
   const set = (name, val) => setNodes(nds => nds.map(n =>
@@ -270,6 +1643,12 @@ export default function PropertiesPanel(props) {
   const t = node.data.type;
   const d = node.data;
   const isBr = t?.startsWith('browser_');
+  const isFullBrowserPanel = t === 'browser_agent' || t === 'browser_automation';
+
+  const handleDeleteNode = () => {
+    setNodes(nds => nds.filter(n => n.id !== node.id));
+    if (onClose) onClose();
+  };
 
   const NEEDS_SEL = [
     'browser_click','browser_double_click','browser_right_click',
@@ -284,60 +1663,62 @@ export default function PropertiesPanel(props) {
   return (
     <div style={{
       width: width ? `${width}px` : '340px',
+      height: '100%',
+      minHeight: 0,
       flexShrink: 0,
       borderLeft: '1px solid var(--border-color)',
-      background: 'var(--panel-bg)',
+      background: isFullBrowserPanel ? '#ffffff' : 'var(--panel-bg)',
       color: 'var(--text-main)',
       display: 'flex',
       flexDirection: 'column',
-      overflowY: 'auto'
+      overflowY: isFullBrowserPanel ? 'hidden' : 'auto',
+      borderRadius: 0
     }}>
 
-      {/* Tabs & Controls */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', flexShrink: 0, alignItems: 'center' }}>
-        {[['config', 'Configuration'], ['status', 'Live Status']].map(([id, lbl]) => (
-          <div key={id} onClick={() => setTab(id)} style={{
-            flex: 1, padding: '12px 0', textAlign: 'center',
-            fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-            borderBottom: tab === id ? '2px solid var(--text-main)' : '2px solid transparent',
-            color: tab === id ? 'var(--text-main)' : 'var(--text-muted)', transition: 'all 0.12s'
-          }}>{lbl}</div>
-        ))}
-        <button 
-          title="Delete Node" 
-          onClick={() => {
-            setNodes(nds => nds.filter(n => n.id !== node.id));
-            if (onClose) onClose();
-          }} 
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '0 10px', display: 'flex', alignItems: 'center' }}>
-          <Trash2 size={15} />
-        </button>
-        {onClose && (
-          <button
-            title="Close Parameters"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              padding: '0 12px 0 2px',
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'color 0.15s ease'
-            }}
-            onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
-            onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
-          >
-            <X size={15} />
+      {/* Tabs & Controls (omitted completely for full-bleed Browser Agent / Browser Automation sidebars) */}
+      {!isFullBrowserPanel && (
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', flexShrink: 0, alignItems: 'center' }}>
+          {[['config', 'Configuration'], ['status', 'Live Status']].map(([id, lbl]) => (
+            <div key={id} onClick={() => setTab(id)} style={{
+              flex: 1, padding: '12px 0', textAlign: 'center',
+              fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+              borderBottom: tab === id ? '2px solid var(--text-main)' : '2px solid transparent',
+              color: tab === id ? 'var(--text-main)' : 'var(--text-muted)', transition: 'all 0.12s'
+            }}>{lbl}</div>
+          ))}
+          <button 
+            title="Delete Node" 
+            onClick={handleDeleteNode} 
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '0 10px', display: 'flex', alignItems: 'center' }}>
+            <Trash2 size={15} />
           </button>
-        )}
-      </div>
+          {onClose && (
+            <button
+              title="Close Parameters"
+              onClick={onClose}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--text-muted)',
+                padding: '0 12px 0 2px',
+                display: 'flex',
+                alignItems: 'center',
+                transition: 'color 0.15s ease'
+              }}
+              onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
+              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
 
-      {tab === 'config' ? (
+      {(tab === 'config' || isFullBrowserPanel) ? (
         <>
-          {/* ── General (always shown) ── */}
-          <Fields>
+          {/* ── General (shown only for non-full-bleed nodes) ── */}
+          {!isFullBrowserPanel && <Fields>
             <div style={{ height: '4px' }} />
             <F label="Action Name">
               <input type="text" name="label" value={d.label || ''} onChange={ch} style={S.inp} />
@@ -346,7 +1727,7 @@ export default function PropertiesPanel(props) {
               <input type="text" name="outputVar" placeholder="e.g. page_text, click_result" value={d.outputVar || ''} onChange={ch} style={S.inp} />
               <span style={S.hint}>Other nodes can read this via <code style={{ background: 'var(--input-bg)', color: 'var(--text-main)', border: '1px solid var(--border-color)', padding: '1px 4px', borderRadius: 0, fontSize: '10.5px' }}>[variable_name]</code></span>
             </F>
-          </Fields>
+          </Fields>}
 
           {/* ══════════ LangChain Chat Model (init_chat_model & Chain) ══════════ */}
           {(t === 'chain' || t === 'langchain_model') && <>
@@ -946,7 +2327,7 @@ export default function PropertiesPanel(props) {
           </>}
 
           {/* ══════════ Browser Session (all browser nodes) ══════════ */}
-          {isBr && <>
+          {isBr && !['browser_automation', 'browser_agent'].includes(t) && <>
             <Sec title="Browser Session" />
             <Fields>
               {(t === 'browser_navigate' || t === 'browser_new_tab') && (
@@ -970,11 +2351,50 @@ export default function PropertiesPanel(props) {
             </Fields>
           </>}
 
+          {/* ══════════ Browser Agent — live feed + single prompt bar ══════════ */}
+          {t === 'browser_agent' && (
+            <BrowserAgentSection
+              node={node}
+              d={d}
+              agentSteps={agentSteps}
+              setNodes={setNodes}
+              setRightWidth={props.setRightWidth}
+              setAgentSteps={props.setAgentSteps}
+              onDeleteNode={handleDeleteNode}
+              onClose={onClose}
+            />
+          )}
+
+          {/* ══════════ AI Prompt Browser Automation Studio ══════════ */}
+          {t === 'browser_automation' && (
+            <BrowserAutomationSection
+              node={node}
+              d={d}
+              ch={ch}
+              setNodes={setNodes}
+              setRightWidth={props.setRightWidth}
+              width={width}
+              onDeleteNode={handleDeleteNode}
+              onClose={onClose}
+            />
+          )}
+
           {/* ══════════ CSS Selector ══════════ */}
           {NEEDS_SEL.includes(t) && <>
             <Sec title="Target Element" />
             <Fields>
-              <SelField label="CSS Selector" name="selector" value={d.selector || ''} onChange={ch} />
+              <SelField
+                label="CSS / Semantic Selector"
+                name="selector"
+                value={d.selector || ''}
+                onChange={ch}
+                nodeId={node.id}
+                onMeta={(meta) => {
+                  setNodes(nds => nds.map(n =>
+                    n.id === node.id ? { ...n, data: { ...n.data, ...meta } } : n
+                  ));
+                }}
+              />
             </Fields>
           </>}
 

@@ -34,7 +34,7 @@ class FileTracker:
         if key not in self.seen:
             raise ToolError(f"read {path.name} before editing it")
         try:
-            current = path.read_text(errors="replace")
+            current = path.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             raise ToolError(f"cannot read {path}: {e}") from None
         if self.seen[key] != digest(current):
@@ -60,7 +60,7 @@ def read_file(ctx: ToolContext, path: str, start: int = 1, end: int | None = Non
     full = resolve(ctx, path)
     if not full.is_file():
         raise ToolError(f"no such file: {path}")
-    text = full.read_text(errors="replace")
+    text = full.read_text(encoding="utf-8", errors="replace")
     if ctx.files is not None:
         ctx.files.mark_read(full, text)
     lines = text.splitlines()
@@ -113,7 +113,7 @@ def write_file(ctx: ToolContext, path: str, content: str) -> ToolOutput:
     if full.exists() and ctx.files is not None:
         ctx.files.check_fresh(full)
     full.parent.mkdir(parents=True, exist_ok=True)
-    full.write_text(content)
+    full.write_text(content, encoding="utf-8")
     if ctx.files is not None:
         ctx.files.mark_written(full, content)
     return ToolOutput(f"wrote {len(content)} chars to {path}", kind="patch",

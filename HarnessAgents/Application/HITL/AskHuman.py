@@ -4,6 +4,9 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from Application.HITL.Permission import Risk
+from Application.Tools.BaseTool import ToolOutput
+
 HITL_SYSTEM_GUIDANCE = (
     "[HITL Guidance] When you need user confirmation, a selection among alternatives, or missing input, "
     "call the `ask_human` tool with a clear, context-specific `question` and the best `mode` "
@@ -43,42 +46,30 @@ class HitlPromptManager:
 
 def register_ask_human_tool(registry: Any, ask_callback: Callable[[Dict[str, Any]], str]) -> None:
     """Register the ask_human tool on a ToolRegistry so the Harness can ask structured HITL questions."""
-    from Application.HITL.Permission import Risk
-    from Application.Tools.BaseTool import BaseTool, ToolContext, ToolOutput
+    def ask_human(
+        question: str,
+        mode: str = "input",
+        options: list[str] | None = None,
+        title: str = "Agent Question",
+    ) -> ToolOutput:
+        """Ask the human user a clarifying question or request a choice when needed.
 
-    class AskHumanTool(BaseTool):
-        name = "ask_human"
-        description = (
-            "Ask the human user a clarifying question or request a choice when needed. "
-            "Set mode='true_false' for yes/no confirmations, mode='options' with a list of options "
-            "for multiple-choice, or mode='input' for free-text input."
+        Set mode='true_false' for yes/no confirmations, mode='options' with a list of options
+        for multiple-choice, or mode='input' for free-text input.
+
+        Args:
+            question: Clear, context-specific question for the user.
+            mode: UI control mode ('true_false', 'options', or 'input').
+            options: Choices when mode='options'.
+            title: Short heading for the prompt card.
+        """
+        req = HitlPromptManager().build_request(
+            question=str(question or ""),
+            mode=str(mode or "input"),
+            options=list(options or []),
+            title=str(title or "Agent Question"),
         )
-        parameters = {
-            "type": "object",
-            "properties": {
-                "question": {"type": "string", "description": "Clear, context-specific question for the user."},
-                "mode": {
-                    "type": "string",
-                    "enum": ["true_false", "options", "input"],
-                    "description": "UI control mode to show in HITL.",
-                },
-                "options": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Choices when mode='options'.",
-                },
-            },
-            "required": ["question", "mode"],
-        }
-        risk = Risk.READ_ONLY
+        answer = ask_callback(req)
+        return ToolOutput(content=f"User answered: {answer}")
 
-        def execute(self, args: Dict[str, Any], ctx: ToolContext) -> ToolOutput:
-            req = HitlPromptManager().build_request(
-                question=str(args.get("question", "")),
-                mode=str(args.get("mode", "input")),
-                options=args.get("options") or [],
-            )
-            answer = ask_callback(req)
-            return ToolOutput(content=f"User answered: {answer}")
-
-    registry.register(AskHumanTool())
+    registry.register(ask_human, name="ask_human", risk=Risk.READ)
